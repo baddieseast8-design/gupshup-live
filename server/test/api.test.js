@@ -106,7 +106,7 @@ test('realtime: join, take seat, chat, gift', async () => {
   assert.equal(g.body.coins, 50);
   await giftSeen;
   const meB = await api(B).get('/users/me');
-  assert.equal(meB.body.user.diamonds, 20);
+  assert.equal(meB.body.user.diamonds, 15); // 50 coins -> 15 diamonds (10:3)
 
   const tooMuch = await api(C).post('/gifts/send', { giftId: 'castle', qty: 1, toSids: [B.user.sid] });
   assert.equal(tooMuch.status, 400);
@@ -169,7 +169,7 @@ test('messages and rankings', async () => {
 });
 
 test('purchase is idempotent per order id and needs verification', async () => {
-  const noVerify = await api(B).post('/wallet/purchase', { platform: 'android', productId: 'coins_700', orderId: 'GPA.1' });
+  const noVerify = await api(B).post('/wallet/purchase', { platform: 'android', productId: 'coins_700', orderId: 'GPA.1', purchaseToken: 'tok' });
   assert.equal(noVerify.status, 501);
   const dev = await api(B).post('/wallet/purchase', { platform: 'dev', productId: 'coins_700', orderId: 'DEV.1' });
   assert.equal(dev.status, 403);
@@ -185,4 +185,116 @@ test('agency sees new host in weekly stats', async () => {
   assert.equal(st.body.stats.newHosts, 1);
   const sv = await api(C).get('/svip');
   assert.equal(typeof sv.body.mine.until, 'string');
+});
+
+test('earnings + reseller endpoints', async () => {
+  // A is superadmin (set earlier). Make reseller R (private) and agency AG with host H.
+  const R = await guest('Reseller');
+  const AG = await guest('Agency2');
+  const H = await guest('Host2');
+  assert.equal((await api(A).post('/admin/members', { sid: AG.user.sid, role: 'agency' })).body.user.role, 'agency');
+  assert.equal((await api(AG).post('/admin/members', { sid: H.user.sid })).body.user.role, 'host');
+
+  const pol = await api(H).get('/earnings/policy');
+  assert.equal(pol.body.host.levels.length, 17);
+
+  // host receives 80,000 coins of gifts this week -> level 1
+  await api(A).post('/admin/reward', { toSid: C.user.sid, coins: 100000 });
+  const g = await api(C).post('/gifts/send', { giftId: 'castle', qty: 9, toSids: [H.user.sid] });
+  assert.equal(g.status, 200, JSON.stringify(g.body));
+  const hw = await api(H).get('/earnings/host');
+  assert.equal(hw.body.level, 1);
+  assert.equal(hw.body.coinsReceived, 89991);
+  assert.equal(hw.body.agentUsd, 0.56);
+  const ag = await api(AG).get('/earnings/agency');
+  assert.equal(ag.status, 200, JSON.stringify(ag.body));
+  assert.equal(ag.body.hosts.length, 1);
+
+  // reseller policy
+  const pub = await api(A).post('/reseller/grant', { sid: R.user.sid, type: 'public', bondUsd: 100 });
+  assert.equal(pub.status, 400); // bond too small
+  assert.equal((await api(A).post('/reseller/grant', { sid: R.user.sid, type: 'private' })).status, 200);
+  const rc = await api(A).post('/reseller/recharge', { sid: R.user.sid, usd: 205, txRef: 'USDT-TX-1' });
+  assert.equal(rc.body.coins, 205 * 13600 + 205 * 6700);
+  assert.equal((await api(A).post('/reseller/recharge', { sid: R.user.sid, usd: 205, txRef: 'USDT-TX-1' })).status, 409);
+  const rMe = await api(R).get('/users/me');
+  assert.equal(rMe.body.user.svipLevel, 5);
+  // private reseller cannot sell outside the team
+  assert.equal((await api(R).post('/reseller/sell', { toSid: B.user.sid, usd: 1, coins: 19000 })).status, 403);
+  await api(A).post('/reseller/grant', { sid: R.user.sid, type: 'public', bondUsd: 500 });
+  const sale = await api(R).post('/reseller/sell', { toSid: B.user.sid, usd: 1, coins: 19000 });
+  assert.equal(sale.status, 200, JSON.stringify(sale.body));
+  assert.equal((await api(R).post('/reseller/sell', { toSid: B.user.sid, usd: 1, coins: 25000 })).status, 400);
+  const under = await api(R).post('/reseller/sell', { toSid: B.user.sid, usd: 1, coins: 15000 });
+  assert.equal(under.body.suspended, true);
+  assert.equal((await api(R).post('/reseller/sell', { toSid: B.user.sid, usd: 1, coins: 19000 })).status, 403);
+  // salary payout through reseller
+  await api(A).post('/reseller/suspend', { sid: R.user.sid, suspended: false });
+  const pay = await api(R).post('/reseller/pay-salary', { agencySid: AG.user.sid, usd: 20 });
+  assert.equal(pay.status, 200, JSON.stringify(pay.body));
+  assert.equal(pay.body.coins, 20 * 13600 + 20 * 6700);
+  // settlement runs twice without duplicates
+  const s1 = await api(A).post('/earnings/settle', { type: 'week', period: 'current' });
+  const s2 = await api(A).post('/earnings/settle', { type: 'week', period: 'current' });
+  assert.equal(s1.status, 200, JSON.stringify(s1.body));
+  assert.equal(s2.body.created, 0);
+  const mine = await api(H).get('/earnings/settlements');
+  assert.equal(mine.body.settlements[0].kind, 'host');
+});
+
+test('store: buy frame + ride, equip, decor in profile, sticker rules', async () => {
+  const { app, db } = ctx;
+  const g = await request(app).post('/auth/guest').send({ deviceId: 'store-dev-1' });
+  const tok = g.body.token;
+  const auth = { Authorization: `Bearer ${tok}` };
+  await db('users').where({ id: g.body.user.id }).update({ coins: 1000000 });
+  const cat = await request(app).get('/store').set(auth);
+  assert.equal(cat.status, 200);
+  assert.ok(cat.body.frames.length >= 8 && cat.body.rides.length >= 8);
+  assert.equal(cat.body.stickers.find((p) => p.id === 'shahi').unlocked, false);
+  const buy = await request(app).post('/store/buy').set(auth).send({ kind: 'frame', itemId: 'galaxy', days: 7 });
+  assert.equal(buy.status, 200, JSON.stringify(buy.body));
+  assert.equal(buy.body.cost, 650000);
+  assert.equal(buy.body.user.frame, 'galaxy');
+  const poor = await request(app).post('/store/buy').set(auth).send({ kind: 'ride', itemId: 'jet', days: 30 });
+  assert.equal(poor.status, 400);
+  const ride = await request(app).post('/store/buy').set(auth).send({ kind: 'ride', itemId: 'rickshaw', days: 15 });
+  assert.equal(ride.status, 200);
+  assert.equal(ride.body.user.ride, 'rickshaw');
+  const off = await request(app).post('/store/equip').set(auth).send({ kind: 'frame', itemId: null });
+  assert.equal(off.body.user.frame, null);
+  const notMine = await request(app).post('/store/equip').set(auth).send({ kind: 'frame', itemId: 'peacock' });
+  assert.equal(notMine.status, 400);
+  // SVIP gives a free ride
+  await db('users').where({ id: g.body.user.id }).update({ ride_id: null, svip_level: 8, svip_until: new Date(Date.now() + 86400e3) });
+  const me = await request(app).get('/users/me').set(auth);
+  assert.equal(me.body.user.ride, 'dragon');
+  const { stickerFor } = await import('../src/routes/store.js');
+  assert.equal(stickerFor({ svip_level: 0, svip_until: null }, 'shahi', 0), null);
+  assert.equal(stickerFor({ svip_level: 5, svip_until: new Date(Date.now() + 1e6) }, 'shahi', 0).emoji, '👑');
+});
+
+test('offers slider + bundle purchase grants coins, items and svip once', async () => {
+  const g = await request(ctx.app).post('/auth/guest').send({ deviceId: 'bundle-dev-1' });
+  const auth = { Authorization: `Bearer ${g.body.token}` };
+  const o = await request(ctx.app).get('/offers').set(auth);
+  assert.equal(o.status, 200);
+  assert.ok(o.body.offers.length >= 4 && Array.isArray(o.body.offers[0].colors));
+  assert.ok(o.body.bundles.find((b) => b.productId === 'bundle_starter'));
+  process.env.STORE_VERIFY_DISABLED = '1';
+  const p = await request(ctx.app).post('/wallet/purchase').set(auth).send({ platform: 'ios', productId: 'bundle_royal_week', orderId: 'order-royal-1' });
+  assert.equal(p.status, 200, JSON.stringify(p.body));
+  assert.equal(p.body.user.frame, 'zari_crown');
+  assert.equal(p.body.user.svipLevel, 3);
+  assert.equal(p.body.user.coins, 100 + 150000);
+  const again = await request(ctx.app).post('/wallet/purchase').set(auth).send({ platform: 'ios', productId: 'bundle_royal_week', orderId: 'order-royal-1' });
+  assert.equal(again.status, 409);
+  await request(ctx.app).post('/wallet/purchase').set(auth).send({ platform: 'ios', productId: 'bundle_starter', orderId: 'order-starter-1' });
+  const twice = await request(ctx.app).post('/wallet/purchase').set(auth).send({ platform: 'ios', productId: 'bundle_starter', orderId: 'order-starter-2' });
+  assert.equal(twice.status, 409);
+  const o2 = await request(ctx.app).get('/offers').set(auth);
+  assert.equal(o2.body.bundles.find((b) => b.productId === 'bundle_starter'), undefined);
+  delete process.env.STORE_VERIFY_DISABLED;
+  const nov = await request(ctx.app).post('/wallet/purchase').set(auth).send({ platform: 'android', productId: 'coins_700', orderId: 'x-123456', purchaseToken: 'tok' });
+  assert.equal(nov.status, 501);
 });
