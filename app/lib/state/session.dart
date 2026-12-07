@@ -93,7 +93,7 @@ class Session extends ChangeNotifier {
   void setCoins(int coins) {
     final u = me;
     if (u == null) return;
-    me = AppUser(id: u.id, sid: u.sid, name: u.name, avatar: u.avatar, country: u.country, role: u.role, wealthLevel: u.wealthLevel, charmLevel: u.charmLevel, svipLevel: u.svipLevel, svipUntil: u.svipUntil, queen: u.queen, coins: coins, diamonds: u.diamonds);
+    me = AppUser(id: u.id, sid: u.sid, name: u.name, avatar: u.avatar, country: u.country, role: u.role, wealthLevel: u.wealthLevel, charmLevel: u.charmLevel, svipLevel: u.svipLevel, svipUntil: u.svipUntil, queen: u.queen, coins: coins, diamonds: u.diamonds, beans: u.beans, resellerType: u.resellerType, resellerSuspended: u.resellerSuspended);
     notifyListeners();
   }
 
