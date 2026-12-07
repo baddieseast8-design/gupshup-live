@@ -63,7 +63,7 @@ class AppUser {
       );
 
   bool get isReseller => resellerType != null;
-  bool get isStaff => role == 'superadmin' || role == 'bd' || role == 'agency';
+  bool get isStaff => role == 'superadmin' || role == 'manager' || role == 'bd' || role == 'agency';
   String get initial => name.isEmpty ? '?' : String.fromCharCode(name.runes.first).toUpperCase();
 }
 
