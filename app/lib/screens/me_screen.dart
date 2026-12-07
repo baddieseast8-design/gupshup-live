@@ -1,3 +1,4 @@
+import 'earnings_screen.dart';
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -86,6 +87,7 @@ class MeScreen extends StatelessWidget {
               Container(
                 decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(20)),
                 child: Column(children: [
+                  _item(context, Icons.account_balance_wallet, 'Kamai center', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const EarningsScreen()))),
                   if (me.isStaff) _item(context, Icons.admin_panel_settings, _staffTitle(me.role), () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminScreen()))),
                   _item(context, Icons.receipt_long, 'Wallet history', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const WalletScreen()))),
                   _item(context, Icons.visibility, 'Visitors', () => s.api.post('/users/me/visitors/seen').then((_) => s.refresh())),
