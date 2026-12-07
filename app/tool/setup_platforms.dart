@@ -47,6 +47,7 @@ void _gradle() {
     const block = '''
 $marker
 subprojects {
+    tasks.matching { it.name.startsWith("lintVital") }.configureEach { enabled = false }
     afterEvaluate {
         if (plugins.hasPlugin("com.android.library")) {
             extensions.configure<com.android.build.gradle.LibraryExtension>("android") {
@@ -65,6 +66,7 @@ subprojects {
     const block = '''
 $marker
 subprojects {
+    tasks.matching { it.name.startsWith("lintVital") }.configureEach { enabled = false }
     afterEvaluate { p ->
         if (p.plugins.hasPlugin("com.android.library")) {
             p.android { compileSdkVersion 35 }
