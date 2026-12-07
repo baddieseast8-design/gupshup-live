@@ -1,50 +1,78 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 
+/// "Mehfil at night" palette: indigo night sky, zari gold, mehndi rose,
+/// firozi tile turquoise and ivory paper.
 class AppColors {
-  static const bg = Color(0xFF120C2A);
-  static const surface = Color(0xFF241A4D);
-  static const surface2 = Color(0xFF1A1238);
-  static const purple = Color(0xFFA855F7);
-  static const violet = Color(0xFF7C3AED);
-  static const gold = Color(0xFFFFC547);
-  static const coral = Color(0xFFFF6B4A);
-  static const teal = Color(0xFF3DD9C1);
-  static const muted = Color(0xFFB9AEDD);
+  static const raat = Color(0xFF150F2E); // night background
+  static const surface = Color(0xFF1F1745);
+  static const raised = Color(0xFF2B2160);
+  static const zari = Color(0xFFF2B544); // gold, the one accent that glows
+  static const mehndi = Color(0xFFE5487D); // gifts, hearts, live actions
+  static const firozi = Color(0xFF27C2B0); // speaking, online
+  static const ivory = Color(0xFFF7EFE1);
+  static const muted = Color(0xFFA99FCB);
   static const danger = Color(0xFFEF4444);
-  static const roomBg = Color(0xFF0D1030);
-  static const meBg = Color(0xFF8E2A14);
-  static const adminBg = Color(0xFF2E1660);
-  static const adminCard = Color(0xFF24124E);
+
+  // kept names used across screens
+  static const bg = raat;
+  static const surface2 = Color(0xFF191238);
+  static const purple = Color(0xFF9B6BFF);
+  static const violet = Color(0xFF6D3FE0);
+  static const gold = zari;
+  static const coral = mehndi;
+  static const teal = firozi;
+  static const roomBg = Color(0xFF0E0A24);
+  static const meBg = Color(0xFF2A0F2B);
+  static const adminBg = Color(0xFF241552);
+  static const adminCard = Color(0xFF1C1042);
   static const adminBorder = Color(0xFFB08A4A);
 }
 
-/// Colors used for avatars without a photo.
 const avatarColors = [
-  Color(0xFFFFC547), Color(0xFF3DD9C1), Color(0xFFFF9DB5), Color(0xFFB79CFF),
-  Color(0xFF7FB8FF), Color(0xFF86EFAC), Color(0xFFFF9D5C), Color(0xFFFDA4AF),
+  Color(0xFFF2B544), Color(0xFF27C2B0), Color(0xFFE5487D), Color(0xFF9B6BFF),
+  Color(0xFF6FB6FF), Color(0xFF8FE39B), Color(0xFFFF9D5C), Color(0xFFF7A8C4),
 ];
+
+/// Display face for names and headings; body face for everything else.
+TextStyle display(double size, {Color color = AppColors.ivory, FontWeight weight = FontWeight.w800}) =>
+    GoogleFonts.baloo2(fontSize: size, fontWeight: weight, color: color, height: 1.1);
 
 ThemeData buildTheme() {
   final base = ThemeData.dark(useMaterial3: true);
+  final text = GoogleFonts.figtreeTextTheme(base.textTheme).apply(bodyColor: AppColors.ivory, displayColor: AppColors.ivory);
   return base.copyWith(
-    scaffoldBackgroundColor: AppColors.bg,
-    colorScheme: base.colorScheme.copyWith(primary: AppColors.purple, secondary: AppColors.gold, surface: AppColors.surface),
-    appBarTheme: const AppBarTheme(backgroundColor: Color(0xFF120C24), centerTitle: true, elevation: 0),
-    snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating),
+    scaffoldBackgroundColor: AppColors.raat,
+    textTheme: text,
+    colorScheme: base.colorScheme.copyWith(primary: AppColors.zari, onPrimary: const Color(0xFF2A1A00), secondary: AppColors.mehndi, surface: AppColors.surface),
+    appBarTheme: AppBarTheme(
+      backgroundColor: AppColors.raat,
+      centerTitle: true,
+      elevation: 0,
+      titleTextStyle: GoogleFonts.baloo2(fontSize: 22, fontWeight: FontWeight.w800, color: AppColors.ivory),
+    ),
+    pageTransitionsTheme: const PageTransitionsTheme(builders: {
+      TargetPlatform.android: FadeForwardsPageTransitionsBuilder(),
+      TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+    }),
+    snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating, backgroundColor: AppColors.raised, contentTextStyle: TextStyle(color: AppColors.ivory)),
+    chipTheme: base.chipTheme.copyWith(backgroundColor: AppColors.surface, selectedColor: AppColors.raised, side: const BorderSide(color: Color(0xFF3A2F70)), shape: const StadiumBorder()),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: const Color(0xFF2A2050),
+      fillColor: AppColors.surface,
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none),
+      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: const BorderSide(color: AppColors.zari, width: 1.5)),
       contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        backgroundColor: AppColors.violet,
-        foregroundColor: Colors.white,
-        minimumSize: const Size(48, 50),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(25)),
-        textStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+        backgroundColor: AppColors.zari,
+        foregroundColor: const Color(0xFF2A1A00),
+        minimumSize: const Size(48, 52),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
+        textStyle: GoogleFonts.figtree(fontWeight: FontWeight.w800, fontSize: 16),
       ),
     ),
+    bottomSheetTheme: const BottomSheetThemeData(backgroundColor: AppColors.surface, showDragHandle: true),
   );
 }

@@ -36,15 +36,28 @@ class _LoginScreenState extends State<LoginScreen> {
           padding: const EdgeInsets.all(24),
           children: [
             const SizedBox(height: 60),
-            const Text.rich(
-              TextSpan(children: [
-                TextSpan(text: 'Gupshup', style: TextStyle(fontSize: 38, fontWeight: FontWeight.w800)),
-                TextSpan(text: ' Live', style: TextStyle(fontSize: 38, fontWeight: FontWeight.w800, color: AppColors.coral)),
+            TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0, end: 1),
+              duration: const Duration(milliseconds: 900),
+              curve: Curves.easeOutBack,
+              builder: (_, v, child) => Opacity(opacity: v.clamp(0.0, 1.0), child: Transform.scale(scale: 0.85 + 0.15 * v, child: child)),
+              child: Column(children: [
+                Container(
+                  width: 96,
+                  height: 96,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: const RadialGradient(colors: [AppColors.zari, Color(0xFFB9781F)]),
+                    boxShadow: [BoxShadow(color: AppColors.zari.withAlpha(110), blurRadius: 40, spreadRadius: 4)],
+                  ),
+                  child: const Icon(Icons.graphic_eq_rounded, size: 52, color: Color(0xFF2A1A00)),
+                ),
+                const SizedBox(height: 18),
+                Text('Gupshup Live', textAlign: TextAlign.center, style: display(42)),
               ]),
-              textAlign: TextAlign.center,
             ),
             const SizedBox(height: 8),
-            const Text('Voice rooms, dost aur gupshup', textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted)),
+            const Text('Raat ki mehfil, dosto ki awaaz', textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted, fontSize: 15)),
             const SizedBox(height: 48),
             TextField(
               controller: _phone,

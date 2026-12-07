@@ -26,15 +26,15 @@ class MeScreen extends StatelessWidget {
         onRefresh: s.refresh,
         child: ListView(padding: EdgeInsets.zero, children: [
           Container(
-            color: const Color(0xFF5A120C),
+            color: const Color(0xFF3A1238),
             padding: EdgeInsets.fromLTRB(16, MediaQuery.of(context).padding.top + 16, 16, 14),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
-                Avatar(user: me, size: 76, ring: AppColors.gold),
+                FramedAvatar(user: me, size: 76),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(me.name, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: me.svipLevel > 0 ? nameColor(me) : const Color(0xFFFFB86B))),
+                    Text(me.name, style: display(24, color: me.svipLevel > 0 ? nameColor(me) : AppColors.zari)),
                     InkWell(
                       onTap: () {
                         Clipboard.setData(ClipboardData(text: '${me.sid}'));
@@ -68,8 +68,12 @@ class MeScreen extends StatelessWidget {
                 child: Container(
                   height: 70,
                   alignment: Alignment.center,
-                  decoration: BoxDecoration(color: const Color(0xFFB91C1C), borderRadius: BorderRadius.circular(18), border: Border.all(color: AppColors.gold, width: 2)),
-                  child: Text(me.svipLevel > 0 ? 'SVIP${me.svipLevel} active' : 'SVIP aur Queen dekhein', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: Color(0xFFFFE58A))),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(20),
+                    gradient: const LinearGradient(colors: [Color(0xFF8E1C2E), Color(0xFFD3203A), Color(0xFF8E1C2E)]),
+                    border: Border.all(color: AppColors.zari, width: 1.5),
+                  ),
+                  child: Text(me.svipLevel > 0 ? 'SVIP${me.svipLevel} active hai' : 'SVIP aur Queen dekhein', style: display(22, color: const Color(0xFFFFE58A))),
                 ),
               ),
               const SizedBox(height: 12),
@@ -80,7 +84,7 @@ class MeScreen extends StatelessWidget {
               ]),
               const SizedBox(height: 12),
               Container(
-                decoration: BoxDecoration(color: const Color(0xFFA3361E), borderRadius: BorderRadius.circular(18)),
+                decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(20)),
                 child: Column(children: [
                   if (me.isStaff) _item(context, Icons.admin_panel_settings, _staffTitle(me.role), () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminScreen()))),
                   _item(context, Icons.receipt_long, 'Wallet history', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const WalletScreen()))),

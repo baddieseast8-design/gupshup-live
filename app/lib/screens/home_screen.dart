@@ -5,6 +5,7 @@ import '../models.dart';
 import '../state/session.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/fx.dart';
 import 'shell.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -16,7 +17,7 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   static const _tabs = [('mine', 'My'), ('popular', 'Popular'), ('new', 'New')];
   static const _countries = [(null, 'Hot'), ('PK', 'Pakistan'), ('SA', 'Saudi Arabia'), ('AE', 'UAE'), ('US', 'USA'), ('IN', 'India'), ('AF', 'Afghanistan')];
-  static const _boards = [('charm', 'Charm', Color(0xFF4B2A9E)), ('wealth', 'Wealth', Color(0xFF8A5A12)), ('room', 'Rooms', Color(0xFF1E3A8A))];
+  static const _boards = [('charm', 'Charm', Color(0xFF3B1E7A)), ('wealth', 'Wealth', Color(0xFF6B3F0C)), ('room', 'Rooms', Color(0xFF123A5A))];
 
   String _tab = 'popular';
   String? _country;
@@ -99,8 +100,8 @@ class _HomeScreenState extends State<HomeScreen> {
     return Scaffold(
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _myRoom,
-        backgroundColor: AppColors.coral,
-        foregroundColor: const Color(0xFF1A0702),
+        backgroundColor: AppColors.zari,
+        foregroundColor: const Color(0xFF2A1A00),
         icon: const Icon(Icons.mic),
         label: Text(context.watch<Session>().myRoom == null ? 'Room banayein' : 'Mera room'),
       ),
@@ -123,7 +124,11 @@ class _HomeScreenState extends State<HomeScreen> {
                         setState(() => _tab = t.$1);
                         _load();
                       },
-                      child: Text(t.$2, style: TextStyle(fontSize: _tab == t.$1 ? 22 : 17, fontWeight: FontWeight.w800, color: _tab == t.$1 ? Colors.white : AppColors.muted)),
+                      child: AnimatedDefaultTextStyle(
+                        duration: const Duration(milliseconds: 200),
+                        style: display(_tab == t.$1 ? 26 : 19, color: _tab == t.$1 ? AppColors.ivory : AppColors.muted),
+                        child: Text(t.$2),
+                      ),
                     ),
                   const Spacer(),
                   IconButton(tooltip: 'Search', icon: const Icon(Icons.search, size: 28), onPressed: () => showSearch(context: context, delegate: _RoomSearch(context.read<Session>()))),
@@ -136,15 +141,27 @@ class _HomeScreenState extends State<HomeScreen> {
                       height: 72,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(color: AppColors.gold, borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0xFFFFE7A3), width: 3)),
-                      child: Text(board.$2, style: const TextStyle(color: Color(0xFF3A2400), fontWeight: FontWeight.w800)),
+                      child: Text(board.$2, style: display(16, color: const Color(0xFF3A2400))),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
-                      child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, crossAxisAlignment: CrossAxisAlignment.end, children: [
-                        _podium(1, const Color(0xFFD9E2EC), 56),
-                        _podium(0, AppColors.gold, 72),
-                        _podium(2, const Color(0xFFE8A87C), 56),
-                      ]),
+                      child: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 500),
+                        transitionBuilder: (child, a) => FadeTransition(
+                          opacity: a,
+                          child: SlideTransition(position: Tween(begin: const Offset(0, 0.25), end: Offset.zero).animate(CurvedAnimation(parent: a, curve: Curves.easeOutCubic)), child: child),
+                        ),
+                        child: Row(
+                          key: ValueKey('${board.$1}-${_top.length}'),
+                          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            _podium(1, const Color(0xFFD9E2EC), 56),
+                            _podium(0, AppColors.gold, 72),
+                            _podium(2, const Color(0xFFE8A87C), 56),
+                          ],
+                        ),
+                      ),
                     ),
                   ]),
                 ),
@@ -177,16 +194,30 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
           if (_loading)
-            const SliverFillRemaining(child: Center(child: CircularProgressIndicator()))
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              sliver: SliverGrid.builder(
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, mainAxisSpacing: 12, crossAxisSpacing: 12, childAspectRatio: 0.82),
+                itemCount: 4,
+                itemBuilder: (_, __) => const Shimmer(width: double.infinity, height: double.infinity),
+              ),
+            )
           else if (_rooms.isEmpty)
-            const SliverFillRemaining(child: Center(child: Text('Abhi koi room nahi. Apna room banayein!', style: TextStyle(color: AppColors.muted))))
+            SliverFillRemaining(child: Center(child: Text('Abhi koi room live nahi.\nApna room banayein aur pehli mehfil sajayein.', textAlign: TextAlign.center, style: display(18, color: AppColors.muted, weight: FontWeight.w600))))
           else
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(14, 0, 14, 90),
               sliver: SliverGrid.builder(
                 gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, mainAxisSpacing: 12, crossAxisSpacing: 12, childAspectRatio: 0.82),
                 itemCount: _rooms.length,
-                itemBuilder: (_, i) => _RoomTile(room: _rooms[i]),
+                itemBuilder: (_, i) => TweenAnimationBuilder<double>(
+                  key: ValueKey('${_tab}-${_country}-${_rooms[i].rid}'),
+                  tween: Tween(begin: 0, end: 1),
+                  duration: Duration(milliseconds: 350 + 60 * (i % 8)),
+                  curve: Curves.easeOutCubic,
+                  builder: (_, v, child) => Opacity(opacity: v, child: Transform.translate(offset: Offset(0, 24 * (1 - v)), child: child)),
+                  child: _RoomTile(room: _rooms[i]),
+                ),
               ),
             ),
         ]),
@@ -200,7 +231,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final label = user?.name ?? (item?['title'] as String?) ?? '-';
     return Column(mainAxisSize: MainAxisSize.min, children: [
       user != null
-          ? Avatar(user: user, size: size, ring: ring)
+          ? FramedAvatar(user: user, size: size)
           : Container(width: size, height: size, decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white12, border: Border.all(color: ring, width: 3)), alignment: Alignment.center, child: Text(label.isEmpty ? '-' : label.substring(0, 1))),
       const SizedBox(height: 4),
       Pill('${i + 1}', color: ring, fg: const Color(0xFF1A1A2E)),
@@ -215,38 +246,57 @@ class _RoomTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = avatarColors[room.rid % avatarColors.length];
-    return InkWell(
+    return Pressable(
       onTap: () => openRoom(context, room.rid, locked: room.locked),
-      borderRadius: BorderRadius.circular(16),
       child: Container(
-        decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFF6D4BD8), width: 2)),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: room.level >= 10 ? AppColors.zari.withAlpha(160) : const Color(0xFF3A2F70), width: 1.5),
+        ),
         clipBehavior: Clip.antiAlias,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Expanded(
-            child: Stack(fit: StackFit.expand, children: [
-              room.cover != null
-                  ? Image.network(room.cover!, fit: BoxFit.cover)
-                  : Container(color: color, alignment: Alignment.center, child: Text(room.title.isEmpty ? '?' : room.title.substring(0, 1).toUpperCase(), style: const TextStyle(fontSize: 42, fontWeight: FontWeight.w800, color: Color(0xFF0F0B1E)))),
-              Positioned(left: 8, top: 8, child: Pill('▮ ${room.online}', color: Colors.black54, fontSize: 12)),
-              if (room.locked) const Positioned(right: 8, top: 8, child: Icon(Icons.lock, size: 18)),
-              Positioned(
-                left: 8,
-                right: 8,
-                bottom: 8,
-                child: Row(children: [
-                  Pill('Lv ${room.level}', color: const Color(0xFF3B82F6)),
-                  const SizedBox(width: 6),
-                  Expanded(child: Text(room.title, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, shadows: [Shadow(blurRadius: 4)]))),
-                ]),
-              ),
-            ]),
+        child: Stack(fit: StackFit.expand, children: [
+          room.cover != null
+              ? Image.network(room.cover!, fit: BoxFit.cover)
+              : Container(
+                  decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [color, color.withAlpha(90)])),
+                  alignment: const Alignment(0, -0.25),
+                  child: Text(room.title.isEmpty ? '?' : room.title.substring(0, 1).toUpperCase(), style: display(56, color: const Color(0xFF150F2E))),
+                ),
+          // darken the bottom so the text stays readable on any cover
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: [0.45, 1], colors: [Colors.transparent, Color(0xE6150F2E)]),
+            ),
           ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            child: Row(children: [
-              Pill(room.country, color: const Color(0xFF1F7A3F), fontSize: 10),
-              const SizedBox(width: 6),
-              Expanded(child: Text(room.owner.name, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: Color(0xFFC9BFF0)))),
+          Positioned(
+            left: 8,
+            top: 8,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(12)),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                LiveBars(height: 11, color: room.online > 0 ? AppColors.firozi : AppColors.muted),
+                const SizedBox(width: 5),
+                Text('${room.online}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+              ]),
+            ),
+          ),
+          if (room.locked) const Positioned(right: 10, top: 10, child: Icon(Icons.lock_rounded, size: 18)),
+          Positioned(
+            left: 10,
+            right: 10,
+            bottom: 10,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              Text(room.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: display(17)),
+              const SizedBox(height: 4),
+              Row(children: [
+                Pill('Lv ${room.level}', color: AppColors.violet),
+                const SizedBox(width: 6),
+                Pill(room.country, color: const Color(0xFF1F7A3F), fontSize: 10),
+                const SizedBox(width: 6),
+                Expanded(child: Text(room.owner.name, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: AppColors.muted))),
+              ]),
             ]),
           ),
         ]),

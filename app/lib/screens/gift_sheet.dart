@@ -6,6 +6,8 @@ import '../state/session.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'me_screen.dart';
+import '../widgets/fx.dart';
+import '../widgets/gift_fx.dart';
 
 Future<void> showGiftSheet(BuildContext context, RoomController room, {AppUser? preselect}) {
   return showModalBottomSheet(
@@ -97,7 +99,7 @@ class _GiftSheetState extends State<_GiftSheet> {
                             child: GestureDetector(
                               onTap: () => setState(() => _to.contains(u.sid) ? _to.remove(u.sid) : _to.add(u.sid)),
                               child: Column(children: [
-                                Avatar(user: u, size: 40, ring: _to.contains(u.sid) ? AppColors.coral : Colors.transparent),
+                                AnimatedOpacity(opacity: _to.contains(u.sid) ? 1 : 0.55, duration: const Duration(milliseconds: 150), child: Avatar(user: u, size: 40, ring: _to.contains(u.sid) ? AppColors.zari : Colors.transparent)),
                                 SizedBox(width: 50, child: Text(u.name, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: const TextStyle(fontSize: 10))),
                               ]),
                             ),
@@ -119,23 +121,17 @@ class _GiftSheetState extends State<_GiftSheet> {
               childAspectRatio: 0.8,
               children: [
                 for (var i = 0; i < _gifts.length; i++)
-                  InkWell(
+                  Pressable(
                     onTap: () => setState(() => _gift = i),
-                    borderRadius: BorderRadius.circular(14),
-                    child: Container(
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 180),
                       decoration: BoxDecoration(
-                        color: i == _gift ? const Color(0xFF2E2152) : const Color(0xFF221A3D),
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: i == _gift ? AppColors.coral : Colors.transparent, width: 2),
+                        color: i == _gift ? AppColors.raised : AppColors.surface2,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: i == _gift ? AppColors.zari : Colors.transparent, width: 1.5),
                       ),
                       child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                        Container(
-                          width: 40,
-                          height: 40,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(color: avatarColors[i % avatarColors.length], borderRadius: BorderRadius.circular(12)),
-                          child: Icon(_gifts[i].type == 'lucky' ? Icons.auto_awesome : Icons.card_giftcard, color: const Color(0xFF0F0B1E)),
-                        ),
+                        AnimatedScale(scale: i == _gift ? 1.18 : 1, duration: const Duration(milliseconds: 180), curve: Curves.easeOutBack, child: GiftIcon(id: _gifts[i].id, size: 44)),
                         const SizedBox(height: 4),
                         Text(_gifts[i].name, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
                         Text(fmt(_gifts[i].price), style: const TextStyle(fontSize: 11, color: AppColors.gold)),
@@ -165,7 +161,7 @@ class _GiftSheetState extends State<_GiftSheet> {
           const SizedBox(height: 10),
           FilledButton(
             onPressed: _busy || _gifts.isEmpty ? null : _send,
-            style: FilledButton.styleFrom(backgroundColor: AppColors.coral, foregroundColor: const Color(0xFF1A0702)),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.mehndi, foregroundColor: Colors.white),
             child: Text('Send · ${fmt(total)} coins'),
           ),
         ]),

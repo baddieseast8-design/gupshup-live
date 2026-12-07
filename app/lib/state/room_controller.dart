@@ -5,6 +5,27 @@ import 'package:permission_handler/permission_handler.dart';
 import '../models.dart';
 import 'session.dart';
 
+/// A visual moment in the room: a gift being sent or a VIP walking in.
+class RoomFx {
+  RoomFx.gift({required this.from, required this.to, required this.giftId, required this.giftName, required this.price, required this.qty})
+      : kind = 'gift';
+  RoomFx.entry(this.from)
+      : kind = 'entry',
+        to = null,
+        giftId = '',
+        giftName = '',
+        price = 0,
+        qty = 0;
+  final String kind;
+  final AppUser from;
+  final AppUser? to;
+  final String giftId;
+  final String giftName;
+  final int price;
+  final int qty;
+  bool get big => price >= 999;
+}
+
 /// State of the voice room the user is currently in.
 class RoomController extends ChangeNotifier {
   RoomController(this.session);
@@ -24,6 +45,7 @@ class RoomController extends ChangeNotifier {
   bool loading = false;
   bool micOn = false;
   final Set<int> speaking = {};
+  final StreamController<RoomFx> fx = StreamController<RoomFx>.broadcast();
 
   RtcEngine? _engine;
   bool _broadcaster = false;
@@ -113,6 +135,7 @@ class RoomController extends ChangeNotifier {
       rt.on('room:enter', (d) {
         final u = AppUser.fromJson(Map<String, dynamic>.from((d as Map)['user'] as Map));
         _add(RoomLine('enter', 'room mein aa gaye', user: u));
+        if (u.svipLevel > 0 || u.queen) fx.add(RoomFx.entry(u));
         notifyListeners();
       }),
       rt.on('chat', (d) {
@@ -131,7 +154,7 @@ class RoomController extends ChangeNotifier {
         final to = AppUser.fromJson(Map<String, dynamic>.from(m['to'] as Map));
         final gift = Map<String, dynamic>.from(m['gift'] as Map);
         _add(RoomLine('gift', 'ne ${to.name} ko ${gift['name']} x${m['qty']} bheja', user: from));
-        _flash(gift: '${from.name} → ${to.name}: ${gift['name']} x${m['qty']}');
+        fx.add(RoomFx.gift(from: from, to: to, giftId: gift['id'] as String, giftName: gift['name'] as String, price: asInt(gift['price']), qty: asInt(m['qty'])));
         notifyListeners();
       }),
       rt.on('lucky:victory', (d) {

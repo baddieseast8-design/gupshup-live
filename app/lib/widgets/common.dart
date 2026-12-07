@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models.dart';
 import '../theme.dart';
+import 'fx.dart';
 
 class Avatar extends StatelessWidget {
   const Avatar({super.key, required this.user, this.size = 44, this.ring, this.square = false});
@@ -18,7 +19,8 @@ class Avatar extends StatelessWidget {
       child: Text(u?.initial ?? '', style: TextStyle(fontSize: size * 0.4, fontWeight: FontWeight.w800, color: const Color(0xFF0F0B1E))),
     );
     if (u?.avatar != null) {
-      child = Image.network(u!.avatar!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => child);
+      final fallback = child;
+      child = Image.network(u!.avatar!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => fallback);
     }
     return Container(
       width: size,
@@ -89,4 +91,18 @@ String fmt(int n) {
     b.write(s[i]);
   }
   return b.toString();
+}
+
+
+/// Avatar with the SVIP / Queen frame when the user has one.
+class FramedAvatar extends StatelessWidget {
+  const FramedAvatar({super.key, required this.user, this.size = 44});
+  final AppUser user;
+  final double size;
+  @override
+  Widget build(BuildContext context) {
+    final a = Avatar(user: user, size: size);
+    if (user.svipLevel <= 0 && !user.queen) return a;
+    return SvipFrame(level: user.svipLevel, queen: user.queen, size: size, child: a);
+  }
 }

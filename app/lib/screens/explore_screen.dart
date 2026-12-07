@@ -92,7 +92,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                               width: 80,
                               child: Row(children: [
                                 SizedBox(width: 26, child: Text('$rank', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: rankColor))),
-                                Avatar(user: u, size: 44),
+                                FramedAvatar(user: u, size: 44),
                               ]),
                             ),
                             title: Text(u.name, style: TextStyle(color: nameColor(u), fontWeight: FontWeight.w700)),

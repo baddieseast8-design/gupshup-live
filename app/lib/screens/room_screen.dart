@@ -5,6 +5,8 @@ import '../state/room_controller.dart';
 import '../state/session.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/fx.dart';
+import '../widgets/gift_fx.dart';
 import 'gift_sheet.dart';
 import 'room_settings_screen.dart';
 
@@ -60,7 +62,11 @@ class _RoomScreenState extends State<RoomScreen> {
     final room = c.room;
     return Scaffold(
       backgroundColor: AppColors.roomBg,
-      body: SafeArea(
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF221556), AppColors.roomBg, AppColors.roomBg]),
+        ),
+        child: SafeArea(
         child: Stack(children: [
           Column(children: [
             // header
@@ -79,7 +85,7 @@ class _RoomScreenState extends State<RoomScreen> {
                         const SizedBox(width: 10),
                         Expanded(
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text((room['title'] ?? '') as String, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Color(0xFFFFB86B))),
+                            Text((room['title'] ?? '') as String, overflow: TextOverflow.ellipsis, style: display(17, color: AppColors.zari)),
                             Row(children: [
                               Pill('Lv ${room['level']}', color: const Color(0xFFE0483E)),
                               const SizedBox(width: 6),
@@ -131,7 +137,7 @@ class _RoomScreenState extends State<RoomScreen> {
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
                 mainAxisSpacing: 6,
-                childAspectRatio: 0.78,
+                childAspectRatio: 0.66,
                 children: [for (final s in c.seats) _SeatView(seat: s, speaking: s.user != null && c.speaking.contains(s.user!.id), onTap: () => _seatMenu(context, c, s, me))],
               ),
             ),
@@ -195,6 +201,7 @@ class _RoomScreenState extends State<RoomScreen> {
               ]),
             ),
           ]),
+          Positioned.fill(child: RoomFxLayer(controller: c)),
           if (c.victory != null || c.giftBanner != null)
             Positioned(
               top: 110,
@@ -213,6 +220,7 @@ class _RoomScreenState extends State<RoomScreen> {
               ),
             ),
         ]),
+      ),
       ),
     );
   }
@@ -351,28 +359,33 @@ class _SeatView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final u = seat.user;
-    return InkWell(
+    final auraColor = u == null || u.svipLevel == 0 ? AppColors.firozi : svipFrameColors[(u.svipLevel - 1).clamp(0, 7)][1];
+    return Pressable(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(30),
       child: Column(children: [
-        AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          padding: const EdgeInsets.all(3),
-          decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: speaking ? AppColors.teal : Colors.transparent, width: 3)),
+        SpeakingAura(
+          active: speaking && !reduceMotion(context),
+          size: 50,
+          color: auraColor,
           child: u != null
-              ? Stack(children: [
-                  Avatar(user: u, size: 50, ring: u.svipLevel > 0 ? nameColor(u) : Colors.white),
-                  if (seat.muted) const Positioned(right: 0, bottom: 0, child: CircleAvatar(radius: 9, backgroundColor: AppColors.purple, child: Icon(Icons.mic_off, size: 12))),
+              ? Stack(clipBehavior: Clip.none, children: [
+                  FramedAvatar(user: u, size: 50),
+                  if (seat.muted)
+                    const Positioned(right: -2, bottom: -2, child: CircleAvatar(radius: 9, backgroundColor: AppColors.mehndi, child: Icon(Icons.mic_off, size: 11, color: Colors.white))),
                 ])
-              : Container(
+              : AnimatedContainer(
+                  duration: const Duration(milliseconds: 250),
                   width: 50,
                   height: 50,
-                  decoration: BoxDecoration(shape: BoxShape.circle, color: seat.locked ? const Color(0xFF3B1D6E) : const Color(0xFF5B21B6), border: Border.all(color: seat.locked ? const Color(0xFFC084FC) : const Color(0xFFE879F9), width: 2)),
-                  child: Icon(seat.locked ? Icons.lock : Icons.add, color: Colors.white),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: seat.locked ? AppColors.surface : AppColors.raised,
+                    border: Border.all(color: seat.locked ? const Color(0xFF3A2F70) : AppColors.zari.withAlpha(140), width: 1.5),
+                  ),
+                  child: Icon(seat.locked ? Icons.lock_rounded : Icons.mic_none_rounded, size: 20, color: seat.locked ? AppColors.muted : AppColors.zari),
                 ),
         ),
-        const SizedBox(height: 2),
-        Text(u?.name ?? '${seat.no}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: u != null ? nameColor(u) : const Color(0xFFD9D2F0))),
+        Text(u?.name ?? '${seat.no}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, fontWeight: u != null ? FontWeight.w700 : FontWeight.w500, color: u != null ? nameColor(u) : AppColors.muted)),
       ]),
     );
   }

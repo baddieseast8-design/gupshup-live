@@ -4,6 +4,7 @@ import '../state/room_controller.dart';
 import '../state/session.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/fx.dart';
 import 'explore_screen.dart';
 import 'home_screen.dart';
 import 'me_screen.dart';
@@ -35,9 +36,11 @@ class _ShellState extends State<Shell> {
               onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RoomScreen())),
               child: Container(
                 padding: const EdgeInsets.fromLTRB(6, 6, 6, 6),
-                decoration: const BoxDecoration(color: AppColors.purple, borderRadius: BorderRadius.horizontal(left: Radius.circular(30))),
+                decoration: const BoxDecoration(color: AppColors.raised, borderRadius: BorderRadius.horizontal(left: Radius.circular(30)), border: Border(left: BorderSide(color: AppColors.zari, width: 2))),
                 child: Row(children: [
-                  Text((room.room['title'] ?? '') as String, style: const TextStyle(fontWeight: FontWeight.w700)),
+                  const LiveBars(),
+                  const SizedBox(width: 8),
+                  ConstrainedBox(constraints: const BoxConstraints(maxWidth: 170), child: Text((room.room['title'] ?? '') as String, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700))),
                   IconButton(
                     tooltip: 'Room chhorein',
                     icon: const Icon(Icons.close),
@@ -50,7 +53,7 @@ class _ShellState extends State<Shell> {
       ]),
       bottomNavigationBar: NavigationBar(
         backgroundColor: AppColors.surface2,
-        indicatorColor: const Color(0x40A855F7),
+        indicatorColor: const Color(0x33F2B544),
         selectedIndex: _tab,
         onDestinationSelected: (i) => setState(() => _tab = i),
         labelBehavior: NavigationDestinationLabelBehavior.alwaysHide,
