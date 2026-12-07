@@ -1,7 +1,8 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { env, GIFTS, HOST_SHARE, COIN_PACKS, SVIP_TIERS, SVIP_PERKS, QUEEN_PRICE } from '../config.js';
+import { env, GIFTS, COIN_PACKS, SVIP_TIERS, SVIP_PERKS, QUEEN_PRICE } from '../config.js';
 import { wrap, HttpError, changeBalance, publicUser, privateUser, isActive } from '../util.js';
+import { diamondsForCoins } from '../policy.js';
 
 const DAY = 86400e3;
 
@@ -40,7 +41,7 @@ export function giftRoutes(db, rt) {
       let bal = await changeBalance(trx, req.user.id, 'coins', -total, 'gift_send', `${gift.id}x${body.qty}`);
       await trx('users').where({ id: req.user.id }).increment('wealth_exp', total);
       for (const u of receivers) {
-        const diamonds = Math.floor(per * HOST_SHARE);
+        const diamonds = diamondsForCoins(per);
         await changeBalance(trx, u.id, 'diamonds', diamonds, 'gift_receive', `${gift.id}x${body.qty}`);
         await trx('users').where({ id: u.id }).increment('charm_exp', per);
         let win = 0;
@@ -106,7 +107,7 @@ export function walletRoutes(db) {
 
   // Reseller transfers coins to a user.
   r.post('/transfer', wrap(async (req, res) => {
-    if (!['reseller', 'superadmin'].includes(req.user.role)) throw new HttpError(403, 'Sirf reseller');
+    if (req.user.role !== 'superadmin') throw new HttpError(403, 'Resellers /reseller/sell istemal karein');
     const body = z.object({ toSid: z.number().int(), amount: z.number().int().min(1) }).parse(req.body);
     const to = await db('users').where({ sid: body.toSid }).first();
     if (!to) throw new HttpError(404, 'User nahi mila');

@@ -88,11 +88,12 @@ export default function adminRoutes(db, rt) {
   // Promote a user to the next role below mine, linked to me.
   r.post('/members', wrap(async (req, res) => {
     const u = req.user;
-    const body = z.object({ sid: z.number().int() }).parse(req.body);
+    const body = z.object({ sid: z.number().int(), role: z.enum(['bd', 'agency']).optional() }).parse(req.body);
     const target = await db('users').where({ sid: body.sid }).first();
     if (!target) throw new HttpError(404, 'User nahi mila');
     if (target.role !== 'user' && !(u.role === 'agency' && target.role === 'host' && !target.agency_id)) throw new HttpError(409, 'Is user ka role pehle se hai');
-    const role = CHILD_ROLE[u.role];
+    // a Super Admin may also recruit agencies directly (acting as BD)
+    const role = u.role === 'superadmin' && body.role === 'agency' ? 'agency' : CHILD_ROLE[u.role];
     const upd = { role, created_by: u.id };
     if (role === 'agency') upd.bd_id = u.id;
     if (role === 'host') upd.agency_id = u.id;
