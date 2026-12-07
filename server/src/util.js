@@ -1,0 +1,126 @@
+import jwt from 'jsonwebtoken';
+import { env, levelFromExp } from './config.js';
+
+export class HttpError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
+export const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+
+export function signToken(user) {
+  return jwt.sign({ uid: user.id }, env.jwtSecret, { expiresIn: '60d' });
+}
+
+export function verifyToken(token) {
+  return jwt.verify(token, env.jwtSecret);
+}
+
+export function authRequired(db) {
+  return wrap(async (req, _res, next) => {
+    const h = req.headers.authorization || '';
+    const token = h.startsWith('Bearer ') ? h.slice(7) : null;
+    if (!token) throw new HttpError(401, 'Login zaroori hai');
+    let payload;
+    try {
+      payload = verifyToken(token);
+    } catch {
+      throw new HttpError(401, 'Token ghalat ya expire');
+    }
+    const user = await db('users').where({ id: payload.uid }).first();
+    if (!user) throw new HttpError(401, 'User nahi mila');
+    if (user.banned) throw new HttpError(403, 'Account band hai');
+    req.user = user;
+    next();
+  });
+}
+
+export function requireRole(...roles) {
+  return (req, _res, next) => {
+    if (!roles.includes(req.user.role)) return next(new HttpError(403, 'Is kaam ki ijazat nahi'));
+    next();
+  };
+}
+
+export async function uniqueNumber(db, table, column, digits) {
+  for (let i = 0; i < 20; i++) {
+    const min = 10 ** (digits - 1);
+    const n = min + Math.floor(Math.random() * 9 * min);
+    const exists = await db(table).where(column, n).first();
+    if (!exists) return n;
+  }
+  throw new Error('Could not generate unique id');
+}
+
+export function isActive(until) {
+  if (!until) return false;
+  return new Date(until).getTime() > Date.now();
+}
+
+export function publicUser(u) {
+  if (!u) return null;
+  const svipActive = isActive(u.svip_until);
+  return {
+    id: u.id,
+    sid: Number(u.sid),
+    name: u.name,
+    avatar: u.avatar || null,
+    gender: u.gender || '',
+    country: u.country,
+    bio: u.bio || '',
+    role: u.role,
+    wealthLevel: levelFromExp(u.wealth_exp),
+    charmLevel: levelFromExp(u.charm_exp),
+    svipLevel: svipActive ? u.svip_level : 0,
+    svipUntil: svipActive ? new Date(u.svip_until).toISOString() : null,
+    queen: isActive(u.queen_until),
+  };
+}
+
+export function privateUser(u) {
+  return { ...publicUser(u), phone: u.phone || null, coins: Number(u.coins), diamonds: Number(u.diamonds) };
+}
+
+// Change a balance inside a transaction. Throws if it would go negative.
+export async function changeBalance(trx, userId, currency, amount, type, ref = '') {
+  const col = currency === 'coins' ? 'coins' : 'diamonds';
+  const user = await trx('users').where({ id: userId }).first();
+  if (!user) throw new HttpError(404, 'User nahi mila');
+  const next = Number(user[col]) + Number(amount);
+  if (next < 0) throw new HttpError(400, currency === 'coins' ? 'Coins kam hain' : 'Diamonds kam hain');
+  // guarded update so two parallel requests cannot both spend the same coins
+  const updated = await trx('users')
+    .where({ id: userId })
+    .andWhere(col, '>=', amount < 0 ? -amount : 0)
+    .update({ [col]: trx.raw(`${col} + ?`, [amount]) });
+  if (!updated) throw new HttpError(400, 'Balance kam hai');
+  const after = await trx('users').where({ id: userId }).first(col);
+  const next2 = Number(after[col]);
+  await trx('wallet_txn').insert({
+    user_id: userId,
+    currency,
+    type,
+    amount,
+    balance_after: next2,
+    ref,
+    created_ms: Date.now(),
+  });
+  return next2;
+}
+
+// Week key in Pakistan time (UTC+5), weeks start Monday.
+export function weekRange(offsetWeeks = 0, tzHours = 5) {
+  const now = new Date(Date.now() + tzHours * 3600e3);
+  const day = (now.getUTCDay() + 6) % 7; // Monday = 0
+  const start = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - day - 7 * offsetWeeks);
+  const startMs = start - tzHours * 3600e3;
+  const endMs = startMs + 7 * 86400e3;
+  const fmt = (ms) => new Date(ms + tzHours * 3600e3).toISOString().slice(0, 10);
+  return { key: fmt(startMs), startMs, endMs, label: `${fmt(startMs)} ~ ${fmt(endMs - 1)}` };
+}
+
+export function today(tzHours = 5) {
+  return new Date(Date.now() + tzHours * 3600e3).toISOString().slice(0, 10);
+}

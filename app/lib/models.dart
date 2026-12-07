@@ -1,0 +1,109 @@
+int _i(dynamic v) => v is int ? v : (v is num ? v.toInt() : int.tryParse('$v') ?? 0);
+
+class AppUser {
+  final int id;
+  final int sid;
+  final String name;
+  final String? avatar;
+  final String country;
+  final String role;
+  final int wealthLevel;
+  final int charmLevel;
+  final int svipLevel;
+  final String? svipUntil;
+  final bool queen;
+  final int coins;
+  final int diamonds;
+
+  AppUser({
+    required this.id,
+    required this.sid,
+    required this.name,
+    this.avatar,
+    this.country = 'PK',
+    this.role = 'user',
+    this.wealthLevel = 0,
+    this.charmLevel = 0,
+    this.svipLevel = 0,
+    this.svipUntil,
+    this.queen = false,
+    this.coins = 0,
+    this.diamonds = 0,
+  });
+
+  factory AppUser.fromJson(Map<String, dynamic> j) => AppUser(
+        id: _i(j['id']),
+        sid: _i(j['sid']),
+        name: (j['name'] ?? '') as String,
+        avatar: j['avatar'] as String?,
+        country: (j['country'] ?? 'PK') as String,
+        role: (j['role'] ?? 'user') as String,
+        wealthLevel: _i(j['wealthLevel']),
+        charmLevel: _i(j['charmLevel']),
+        svipLevel: _i(j['svipLevel']),
+        svipUntil: j['svipUntil'] as String?,
+        queen: j['queen'] == true,
+        coins: _i(j['coins']),
+        diamonds: _i(j['diamonds']),
+      );
+
+  bool get isStaff => role == 'superadmin' || role == 'bd' || role == 'agency';
+  String get initial => name.isEmpty ? '?' : String.fromCharCode(name.runes.first).toUpperCase();
+}
+
+class RoomCard {
+  final int rid;
+  final String title;
+  final String? cover;
+  final String country;
+  final int level;
+  final bool locked;
+  final int online;
+  final AppUser owner;
+
+  RoomCard({required this.rid, required this.title, this.cover, required this.country, required this.level, required this.locked, required this.online, required this.owner});
+
+  factory RoomCard.fromJson(Map<String, dynamic> j) => RoomCard(
+        rid: _i(j['rid']),
+        title: j['title'] as String,
+        cover: j['cover'] as String?,
+        country: (j['country'] ?? 'PK') as String,
+        level: _i(j['level']),
+        locked: j['locked'] == true,
+        online: _i(j['online']),
+        owner: AppUser.fromJson(j['owner'] as Map<String, dynamic>),
+      );
+}
+
+class Seat {
+  final int no;
+  final bool locked;
+  final bool muted;
+  final AppUser? user;
+  Seat({required this.no, required this.locked, required this.muted, this.user});
+  factory Seat.fromJson(Map<String, dynamic> j) => Seat(
+        no: _i(j['no']),
+        locked: j['locked'] == true,
+        muted: j['muted'] == true,
+        user: j['user'] == null ? null : AppUser.fromJson(j['user'] as Map<String, dynamic>),
+      );
+}
+
+class Gift {
+  final String id;
+  final String name;
+  final int price;
+  final String type;
+  Gift({required this.id, required this.name, required this.price, required this.type});
+  factory Gift.fromJson(Map<String, dynamic> j) => Gift(id: j['id'] as String, name: j['name'] as String, price: _i(j['price']), type: j['type'] as String);
+}
+
+/// One line in the room chat area.
+class RoomLine {
+  final String kind; // chat | system | enter | gift | dice
+  final String text;
+  final AppUser? user;
+  RoomLine(this.kind, this.text, {this.user});
+}
+
+int asInt(dynamic v) => _i(v);

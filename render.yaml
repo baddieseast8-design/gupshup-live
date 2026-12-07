@@ -1,0 +1,24 @@
+# Render.com blueprint: free Node server + Postgres
+services:
+  - type: web
+    name: gupshup-live-api
+    runtime: node
+    rootDir: server
+    buildCommand: npm ci
+    startCommand: node src/index.js
+    envVars:
+      - key: DB_CLIENT
+        value: pg
+      - key: DATABASE_URL
+        fromDatabase:
+          name: gupshup-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: AGORA_APP_ID
+        sync: false
+      - key: AGORA_APP_CERTIFICATE
+        sync: false
+databases:
+  - name: gupshup-db
+    plan: free

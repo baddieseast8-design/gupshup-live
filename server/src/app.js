@@ -1,0 +1,54 @@
+import http from 'node:http';
+import express from 'express';
+import cors from 'cors';
+import helmet from 'helmet';
+import { ZodError } from 'zod';
+import { makeDb, migrate } from './db.js';
+import { createRealtime } from './socket.js';
+import { authRequired, HttpError } from './util.js';
+import authRoutes from './routes/auth.js';
+import userRoutes from './routes/users.js';
+import roomRoutes from './routes/rooms.js';
+import { giftRoutes, walletRoutes, svipRoutes } from './routes/wallet.js';
+import { messageRoutes, rankingRoutes } from './routes/social.js';
+import adminRoutes from './routes/admin.js';
+
+async function defaultSendSms(phone, text) {
+  // Wire a real SMS provider here (Twilio, Jazz/Zong bulk SMS, etc.).
+  console.log(`[sms] ${phone}: ${text}`);
+}
+
+export async function createApp({ db = makeDb(), sendSms = defaultSendSms } = {}) {
+  await migrate(db);
+  const app = express();
+  const server = http.createServer(app);
+  const rt = createRealtime(server, db);
+
+  app.use(helmet());
+  app.use(cors());
+  app.use(express.json({ limit: '100kb' }));
+
+  app.get('/health', (_req, res) => res.json({ ok: true }));
+  app.use('/auth', authRoutes(db, { sendSms }));
+
+  const auth = authRequired(db);
+  app.use('/users', auth, userRoutes(db));
+  app.use('/rooms', auth, roomRoutes(db, rt));
+  app.use('/gifts', auth, giftRoutes(db, rt));
+  app.use('/wallet', auth, walletRoutes(db));
+  app.use('/svip', auth, svipRoutes(db, rt));
+  app.use('/messages', auth, messageRoutes(db, rt));
+  app.use('/rankings', auth, rankingRoutes(db));
+  app.use('/admin', auth, adminRoutes(db, rt));
+
+  app.use((_req, _res, next) => next(new HttpError(404, 'Not found')));
+  // eslint-disable-next-line no-unused-vars
+  app.use((err, _req, res, _next) => {
+    if (err instanceof ZodError) return res.status(400).json({ error: err.issues[0]?.message || 'Ghalat data' });
+    const status = err.status || 500;
+    if (status >= 500) console.error(err);
+    res.status(status).json({ error: status >= 500 ? 'Server error' : err.message });
+  });
+
+  return { app, server, db, rt };
+}

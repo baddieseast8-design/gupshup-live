@@ -1,0 +1,228 @@
+import knexFactory from 'knex';
+import { env, SEAT_COUNT } from './config.js';
+
+export function makeDb(overrides = {}) {
+  const client = overrides.client || env.dbClient;
+  const connection = overrides.connection || env.databaseUrl;
+  if (client === 'pg') {
+    return knexFactory({ client: 'pg', connection, pool: { min: 1, max: 10 } });
+  }
+  return knexFactory({
+    client: 'better-sqlite3',
+    connection: { filename: connection },
+    useNullAsDefault: true,
+  });
+}
+
+export async function migrate(db) {
+  const has = (t) => db.schema.hasTable(t);
+  if (!(await has('users'))) {
+    await db.schema.createTable('users', (t) => {
+      t.increments('id');
+      t.bigInteger('sid').unique().notNullable();
+      t.string('phone').unique();
+      t.string('device_id').unique();
+      t.string('name').notNullable();
+      t.string('avatar');
+      t.string('gender').defaultTo('');
+      t.string('country').defaultTo('PK');
+      t.string('bio').defaultTo('');
+      t.bigInteger('coins').notNullable().defaultTo(0);
+      t.bigInteger('diamonds').notNullable().defaultTo(0);
+      t.bigInteger('wealth_exp').notNullable().defaultTo(0);
+      t.bigInteger('charm_exp').notNullable().defaultTo(0);
+      t.string('role').notNullable().defaultTo('user'); // user | host | agency | bd | superadmin | reseller
+      t.integer('agency_id').references('users.id');
+      t.integer('bd_id').references('users.id');
+      t.integer('created_by').references('users.id');
+      t.integer('svip_level').notNullable().defaultTo(0);
+      t.timestamp('svip_until');
+      t.timestamp('queen_until');
+      t.boolean('banned').notNullable().defaultTo(false);
+      t.timestamp('created_at').defaultTo(db.fn.now());
+    });
+  }
+  if (!(await has('otp_codes'))) {
+    await db.schema.createTable('otp_codes', (t) => {
+      t.string('phone').primary();
+      t.string('code').notNullable();
+      t.bigInteger('expires_at').notNullable();
+      t.integer('tries').notNullable().defaultTo(0);
+    });
+  }
+  if (!(await has('follows'))) {
+    await db.schema.createTable('follows', (t) => {
+      t.integer('follower_id').notNullable().references('users.id');
+      t.integer('followee_id').notNullable().references('users.id');
+      t.timestamp('created_at').defaultTo(db.fn.now());
+      t.primary(['follower_id', 'followee_id']);
+    });
+  }
+  if (!(await has('profile_visits'))) {
+    await db.schema.createTable('profile_visits', (t) => {
+      t.integer('visitor_id').notNullable().references('users.id');
+      t.integer('user_id').notNullable().references('users.id');
+      t.boolean('seen').notNullable().defaultTo(false);
+      t.timestamp('created_at').defaultTo(db.fn.now());
+      t.primary(['visitor_id', 'user_id']);
+    });
+  }
+  if (!(await has('rooms'))) {
+    await db.schema.createTable('rooms', (t) => {
+      t.increments('id');
+      t.bigInteger('rid').unique().notNullable();
+      t.integer('owner_id').notNullable().unique().references('users.id');
+      t.string('title').notNullable();
+      t.string('cover');
+      t.text('announcement').defaultTo('');
+      t.string('country').defaultTo('PK');
+      t.string('theme').defaultTo('night');
+      t.string('password_hash');
+      t.boolean('emojis_on').notNullable().defaultTo(false);
+      t.boolean('dice_on').notNullable().defaultTo(true);
+      t.bigInteger('exp').notNullable().defaultTo(0);
+      t.bigInteger('total_gifts').notNullable().defaultTo(0);
+      t.timestamp('created_at').defaultTo(db.fn.now());
+    });
+  }
+  if (!(await has('room_seats'))) {
+    await db.schema.createTable('room_seats', (t) => {
+      t.integer('room_id').notNullable().references('rooms.id');
+      t.integer('seat_no').notNullable();
+      t.integer('user_id').references('users.id');
+      t.boolean('locked').notNullable().defaultTo(false);
+      t.boolean('muted').notNullable().defaultTo(false);
+      t.primary(['room_id', 'seat_no']);
+    });
+  }
+  if (!(await has('room_admins'))) {
+    await db.schema.createTable('room_admins', (t) => {
+      t.integer('room_id').notNullable().references('rooms.id');
+      t.integer('user_id').notNullable().references('users.id');
+      t.primary(['room_id', 'user_id']);
+    });
+  }
+  if (!(await has('room_blocks'))) {
+    await db.schema.createTable('room_blocks', (t) => {
+      t.integer('room_id').notNullable().references('rooms.id');
+      t.integer('user_id').notNullable().references('users.id');
+      t.primary(['room_id', 'user_id']);
+    });
+  }
+  if (!(await has('room_follows'))) {
+    await db.schema.createTable('room_follows', (t) => {
+      t.integer('room_id').notNullable().references('rooms.id');
+      t.integer('user_id').notNullable().references('users.id');
+      t.primary(['room_id', 'user_id']);
+    });
+  }
+  if (!(await has('room_visits'))) {
+    await db.schema.createTable('room_visits', (t) => {
+      t.integer('room_id').notNullable().references('rooms.id');
+      t.integer('user_id').notNullable().references('users.id');
+      t.string('day').notNullable();
+      t.primary(['room_id', 'user_id', 'day']);
+    });
+  }
+  if (!(await has('gift_txn'))) {
+    await db.schema.createTable('gift_txn', (t) => {
+      t.increments('id');
+      t.integer('sender_id').notNullable().references('users.id');
+      t.integer('receiver_id').notNullable().references('users.id');
+      t.integer('room_id').references('rooms.id');
+      t.string('gift_id').notNullable();
+      t.integer('qty').notNullable();
+      t.bigInteger('coins').notNullable();
+      t.bigInteger('diamonds').notNullable();
+      t.bigInteger('win').notNullable().defaultTo(0);
+      t.bigInteger('created_ms').notNullable();
+      t.index(['created_ms']);
+    });
+  }
+  if (!(await has('wallet_txn'))) {
+    await db.schema.createTable('wallet_txn', (t) => {
+      t.increments('id');
+      t.integer('user_id').notNullable().references('users.id');
+      t.string('currency').notNullable(); // coins | diamonds
+      t.string('type').notNullable(); // recharge | gift_send | gift_receive | svip | transfer | reward | lucky_win | welcome
+      t.bigInteger('amount').notNullable();
+      t.bigInteger('balance_after').notNullable();
+      t.string('ref').defaultTo('');
+      t.bigInteger('created_ms').notNullable();
+    });
+  }
+  if (!(await has('purchases'))) {
+    await db.schema.createTable('purchases', (t) => {
+      t.string('order_id').primary(); // store order id, prevents double credit
+      t.integer('user_id').notNullable().references('users.id');
+      t.string('platform').notNullable();
+      t.string('product_id').notNullable();
+      t.bigInteger('coins').notNullable();
+      t.bigInteger('created_ms').notNullable();
+    });
+  }
+  if (!(await has('messages'))) {
+    await db.schema.createTable('messages', (t) => {
+      t.increments('id');
+      t.integer('from_id').notNullable().references('users.id');
+      t.integer('to_id').notNullable().references('users.id');
+      t.string('type').notNullable().defaultTo('text'); // text | system | gift | image
+      t.text('body').notNullable();
+      t.boolean('read').notNullable().defaultTo(false);
+      t.bigInteger('created_ms').notNullable();
+      t.index(['to_id', 'read']);
+    });
+  }
+  if (!(await has('pinned_chats'))) {
+    await db.schema.createTable('pinned_chats', (t) => {
+      t.integer('user_id').notNullable().references('users.id');
+      t.integer('peer_id').notNullable().references('users.id');
+      t.primary(['user_id', 'peer_id']);
+    });
+  }
+  if (!(await has('welcome_points'))) {
+    await db.schema.createTable('welcome_points', (t) => {
+      t.integer('user_id').notNullable().references('users.id');
+      t.string('week').notNullable();
+      t.bigInteger('used').notNullable().defaultTo(0);
+      t.primary(['user_id', 'week']);
+    });
+  }
+  if (!(await has('inventory'))) {
+    await db.schema.createTable('inventory', (t) => {
+      t.increments('id');
+      t.integer('user_id').notNullable().references('users.id');
+      t.string('kind').notNullable(); // car | frame
+      t.string('item_id').notNullable();
+      t.bigInteger('until_ms').notNullable();
+    });
+  }
+  if (!(await has('reports'))) {
+    await db.schema.createTable('reports', (t) => {
+      t.increments('id');
+      t.integer('reporter_id').notNullable().references('users.id');
+      t.string('target_type').notNullable();
+      t.integer('target_id').notNullable();
+      t.text('reason').notNullable();
+      t.string('status').notNullable().defaultTo('open');
+      t.bigInteger('created_ms').notNullable();
+    });
+  }
+  if (!(await has('mic_sessions'))) {
+    await db.schema.createTable('mic_sessions', (t) => {
+      t.increments('id');
+      t.integer('user_id').notNullable().references('users.id');
+      t.integer('room_id').notNullable().references('rooms.id');
+      t.bigInteger('start_ms').notNullable();
+      t.bigInteger('end_ms');
+    });
+  }
+}
+
+export async function ensureSeats(db, roomId) {
+  const n = await db('room_seats').where({ room_id: roomId }).count({ c: '*' }).first();
+  if (Number(n.c) >= SEAT_COUNT) return;
+  const rows = [];
+  for (let i = 1; i <= SEAT_COUNT; i++) rows.push({ room_id: roomId, seat_no: i, locked: false, muted: false });
+  await db('room_seats').insert(rows).onConflict(['room_id', 'seat_no']).ignore();
+}

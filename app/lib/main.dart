@@ -1,0 +1,37 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'state/room_controller.dart';
+import 'state/session.dart';
+import 'theme.dart';
+import 'screens/login_screen.dart';
+import 'screens/shell.dart';
+
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  final session = Session()..restore();
+  runApp(MultiProvider(
+    providers: [
+      ChangeNotifierProvider.value(value: session),
+      ChangeNotifierProvider(create: (_) => RoomController(session)),
+    ],
+    child: const GupshupApp(),
+  ));
+}
+
+class GupshupApp extends StatelessWidget {
+  const GupshupApp({super.key});
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'Gupshup Live',
+      debugShowCheckedModeBanner: false,
+      theme: buildTheme(),
+      home: Consumer<Session>(
+        builder: (_, s, __) {
+          if (!s.ready) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+          return s.loggedIn ? const Shell() : const LoginScreen();
+        },
+      ),
+    );
+  }
+}
