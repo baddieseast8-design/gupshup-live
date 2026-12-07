@@ -1,4 +1,7 @@
 import 'earnings_screen.dart';
+import '../state/billing.dart';
+import 'store_screen.dart';
+import 'offers.dart';
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -87,6 +90,8 @@ class MeScreen extends StatelessWidget {
               Container(
                 decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(20)),
                 child: Column(children: [
+                  _item(context, Icons.local_offer, 'Bundles aur offers', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BundlesScreen()))),
+                  _item(context, Icons.storefront, 'Dukaan: frames aur sawariyan', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StoreScreen()))),
                   _item(context, Icons.account_balance_wallet, 'Kamai center', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const EarningsScreen()))),
                   if (me.isStaff) _item(context, Icons.admin_panel_settings, _staffTitle(me.role), () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminScreen()))),
                   _item(context, Icons.receipt_long, 'Wallet history', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const WalletScreen()))),
@@ -165,60 +170,24 @@ class WalletScreen extends StatefulWidget {
 }
 
 class _WalletScreenState extends State<WalletScreen> {
-  final _iap = InAppPurchase.instance;
-  StreamSubscription<List<PurchaseDetails>>? _sub;
+  final _billing = Billing.instance;
   List<Map<String, dynamic>> _packs = [];
   List<Map<String, dynamic>> _txns = [];
-  Map<String, ProductDetails> _products = {};
-  bool _storeOk = false;
+  Map<String, ProductDetails> get _products => _billing.products;
+  bool get _storeOk => _billing.available;
 
   @override
   void initState() {
     super.initState();
-    _sub = _iap.purchaseStream.listen(_onPurchases, onError: (Object e) => toast(context, 'Purchase error'));
     _load();
-  }
-
-  @override
-  void dispose() {
-    _sub?.cancel();
-    super.dispose();
   }
 
   Future<void> _load() async {
     final res = await context.read<Session>().api.get('/wallet');
     _packs = (res['packs'] as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
     _txns = (res['txns'] as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
-    _storeOk = await _iap.isAvailable();
-    if (_storeOk) {
-      final q = await _iap.queryProductDetails(_packs.map((p) => p['productId'] as String).toSet());
-      _products = {for (final p in q.productDetails) p.id: p};
-    }
+    await _billing.load(_packs.map((p) => p['productId'] as String).toSet());
     if (mounted) setState(() {});
-  }
-
-  Future<void> _onPurchases(List<PurchaseDetails> list) async {
-    final s = context.read<Session>();
-    for (final p in list) {
-      if (p.status == PurchaseStatus.purchased || p.status == PurchaseStatus.restored) {
-        try {
-          final res = await s.api.post('/wallet/purchase', {
-            'platform': defaultTargetPlatform == TargetPlatform.iOS ? 'ios' : 'android',
-            'productId': p.productID,
-            'orderId': p.purchaseID ?? p.verificationData.serverVerificationData.hashCode.toString(),
-            'purchaseToken': p.verificationData.serverVerificationData,
-          });
-          s.setCoins(asInt(res['coins']));
-          if (mounted) toast(context, 'Coins add ho gaye');
-          if (p.pendingCompletePurchase) await _iap.completePurchase(p);
-        } catch (e) {
-          if (mounted) toast(context, e.toString());
-        }
-      } else if (p.status == PurchaseStatus.error) {
-        if (mounted) toast(context, p.error?.message ?? 'Purchase nahi hui');
-      }
-    }
-    _load();
   }
 
   @override
@@ -240,13 +209,9 @@ class _WalletScreenState extends State<WalletScreen> {
           children: [
             for (final p in _packs)
               InkWell(
-                onTap: () {
-                  final pd = _products[p['productId']];
-                  if (pd == null) {
-                    toast(context, 'Ye pack store mein set nahi');
-                    return;
-                  }
-                  _iap.buyConsumable(purchaseParam: PurchaseParam(productDetails: pd));
+                onTap: () async {
+                  final err = await _billing.buy(p['productId'] as String);
+                  if (err != null && context.mounted) toast(context, err);
                 },
                 child: Container(
                   padding: const EdgeInsets.all(12),

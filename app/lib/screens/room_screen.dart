@@ -8,6 +8,8 @@ import '../widgets/common.dart';
 import '../widgets/fx.dart';
 import '../widgets/gift_fx.dart';
 import 'gift_sheet.dart';
+import 'sticker_sheet.dart';
+import '../widgets/decor.dart';
 import 'room_settings_screen.dart';
 
 class RoomScreen extends StatefulWidget {
@@ -138,7 +140,7 @@ class _RoomScreenState extends State<RoomScreen> {
                 physics: const NeverScrollableScrollPhysics(),
                 mainAxisSpacing: 6,
                 childAspectRatio: 0.66,
-                children: [for (final s in c.seats) _SeatView(seat: s, speaking: s.user != null && c.speaking.contains(s.user!.id), onTap: () => _seatMenu(context, c, s, me))],
+                children: [for (final s in c.seats) _SeatView(seat: s, speaking: s.user != null && c.speaking.contains(s.user!.id), sticker: s.user == null ? null : c.stickers[s.user!.id], onTap: () => _seatMenu(context, c, s, me))],
               ),
             ),
             // chat lines
@@ -175,6 +177,12 @@ class _RoomScreenState extends State<RoomScreen> {
                     tooltip: 'Mic',
                     onTap: c.toggleMic,
                   ),
+                _RoundBtn(
+                  icon: Icons.emoji_emotions,
+                  color: const Color(0xFFF59E0B),
+                  tooltip: 'Stickers',
+                  onTap: () => showStickerSheet(context, c),
+                ),
                 _RoundBtn(
                   icon: Icons.card_giftcard,
                   color: const Color(0xFFC026D3),
@@ -352,9 +360,10 @@ class _RoomScreenState extends State<RoomScreen> {
 }
 
 class _SeatView extends StatelessWidget {
-  const _SeatView({required this.seat, required this.speaking, required this.onTap});
+  const _SeatView({required this.seat, required this.speaking, required this.onTap, this.sticker});
   final Seat seat;
   final bool speaking;
+  final (String, int)? sticker;
   final VoidCallback onTap;
   @override
   Widget build(BuildContext context) {
@@ -372,6 +381,8 @@ class _SeatView extends StatelessWidget {
                   FramedAvatar(user: u, size: 50),
                   if (seat.muted)
                     const Positioned(right: -2, bottom: -2, child: CircleAvatar(radius: 9, backgroundColor: AppColors.mehndi, child: Icon(Icons.mic_off, size: 11, color: Colors.white))),
+                  if (sticker != null)
+                    Positioned(left: -6, right: -6, top: -10, child: Center(child: StickerPop(key: ValueKey(sticker!.$2), emoji: sticker!.$1, size: 44))),
                 ])
               : AnimatedContainer(
                   duration: const Duration(milliseconds: 250),
@@ -413,13 +424,31 @@ class _LineView extends StatelessWidget {
       );
     }
     final u = line.user;
+    if (line.kind == 'sticker' && u != null) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 6),
+        child: Row(children: [
+          Text('${u.name} ', style: TextStyle(fontWeight: FontWeight.w800, color: nameColor(u) == Colors.white ? const Color(0xFFFFB86B) : nameColor(u))),
+          StickerPop(key: ValueKey(line), emoji: line.text, size: 34),
+        ]),
+      );
+    }
+    // SVIP3+ privilege: coloured chat bubble
+    final bubble = line.kind == 'chat' && u != null && (u.svipLevel >= 3 || u.queen);
+    final bubbleColors = u == null ? null : (u.queen ? queenFrameColors : svipFrameColors[(u.svipLevel - 1).clamp(0, 7)]);
     final bg = line.kind == 'gift' ? const Color(0xFF3A1F1A) : Colors.white10;
     return Align(
       alignment: Alignment.centerLeft,
       child: Container(
         margin: const EdgeInsets.only(bottom: 6),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-        decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12)),
+        decoration: bubble
+            ? BoxDecoration(
+                gradient: LinearGradient(colors: [bubbleColors![0].withAlpha(200), bubbleColors![0].withAlpha(90)]),
+                borderRadius: const BorderRadius.only(topLeft: Radius.circular(4), topRight: Radius.circular(16), bottomLeft: Radius.circular(16), bottomRight: Radius.circular(16)),
+                border: Border.all(color: bubbleColors![1], width: 1.2),
+              )
+            : BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12)),
         child: Text.rich(TextSpan(children: [
           if (u != null) TextSpan(text: '${u.name} ', style: TextStyle(fontWeight: FontWeight.w800, color: nameColor(u) == Colors.white ? const Color(0xFFFFB86B) : nameColor(u))),
           TextSpan(text: line.text),

@@ -6,6 +6,7 @@ import '../state/session.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/fx.dart';
+import 'offers.dart';
 import 'shell.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -204,26 +205,35 @@ class _HomeScreenState extends State<HomeScreen> {
             )
           else if (_rooms.isEmpty)
             SliverFillRemaining(child: Center(child: Text('Abhi koi room live nahi.\nApna room banayein aur pehli mehfil sajayein.', textAlign: TextAlign.center, style: display(18, color: AppColors.muted, weight: FontWeight.w600))))
-          else
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(14, 0, 14, 90),
-              sliver: SliverGrid.builder(
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, mainAxisSpacing: 12, crossAxisSpacing: 12, childAspectRatio: 0.82),
-                itemCount: _rooms.length,
-                itemBuilder: (_, i) => TweenAnimationBuilder<double>(
-                  key: ValueKey('${_tab}-${_country}-${_rooms[i].rid}'),
-                  tween: Tween(begin: 0, end: 1),
-                  duration: Duration(milliseconds: 350 + 60 * (i % 8)),
-                  curve: Curves.easeOutCubic,
-                  builder: (_, v, child) => Opacity(opacity: v, child: Transform.translate(offset: Offset(0, 24 * (1 - v)), child: child)),
-                  child: _RoomTile(room: _rooms[i]),
-                ),
-              ),
-            ),
+          else ...[
+            _roomGrid(0, _rooms.length < 4 ? _rooms.length : 4, bottom: 12),
+            const SliverToBoxAdapter(child: Padding(padding: EdgeInsets.only(bottom: 14), child: OfferSlider())),
+            if (_rooms.length > 4) _roomGrid(4, _rooms.length),
+            const SliverToBoxAdapter(child: SizedBox(height: 90)),
+          ],
         ]),
       ),
     );
   }
+
+  Widget _roomGrid(int from, int to, {double bottom = 0}) => SliverPadding(
+        padding: EdgeInsets.fromLTRB(14, 0, 14, bottom),
+        sliver: SliverGrid.builder(
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, mainAxisSpacing: 12, crossAxisSpacing: 12, childAspectRatio: 0.82),
+          itemCount: to - from,
+          itemBuilder: (_, j) {
+            final i = from + j;
+            return TweenAnimationBuilder<double>(
+              key: ValueKey('${_tab}-${_country}-${_rooms[i].rid}'),
+              tween: Tween(begin: 0, end: 1),
+              duration: Duration(milliseconds: 350 + 60 * (i % 8)),
+              curve: Curves.easeOutCubic,
+              builder: (_, v, child) => Opacity(opacity: v, child: Transform.translate(offset: Offset(0, 24 * (1 - v)), child: child)),
+              child: _RoomTile(room: _rooms[i]),
+            );
+          },
+        ),
+      );
 
   Widget _podium(int i, Color ring, double size) {
     final item = i < _top.length ? _top[i] : null;

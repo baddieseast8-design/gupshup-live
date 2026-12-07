@@ -4,10 +4,10 @@ import '../models.dart';
 import '../state/session.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/decor.dart';
 
 const _tierBg = [Color(0xFF3A2010), Color(0xFF0C3A3A), Color(0xFF082E1A), Color(0xFF08304D), Color(0xFF0F2266), Color(0xFF3A1258), Color(0xFF6A2410), Color(0xFF5A0A12)];
 const _tierAccent = [Color(0xFF8B5A2B), Color(0xFF1F8A7E), Color(0xFF1E8A4C), Color(0xFF2490C9), Color(0xFF2F55D4), Color(0xFF8B3FD9), Color(0xFFD9531E), Color(0xFFC81E2E)];
-const _perkNames = {'color_name': 'Color Name', 'frame': 'Avatar Frame', 'chat_bubble': 'Chat Bubble', 'entry_float': 'Entry Float', 'mic_wave': 'Mic Wave'};
 
 class SvipScreen extends StatefulWidget {
   const SvipScreen({super.key});
@@ -116,18 +116,15 @@ class _SvipScreenState extends State<SvipScreen> {
           const SizedBox(height: 12),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14),
-            child: Wrap(spacing: 8, runSpacing: 8, children: [
-              for (final p in (d['perks'] as List))
-                Container(
-                  width: (MediaQuery.of(context).size.width - 44) / 3,
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  decoration: BoxDecoration(color: Colors.white10, borderRadius: BorderRadius.circular(10), border: Border.all(color: Colors.white24)),
-                  child: Column(children: [
-                    CircleAvatar(radius: 22, backgroundColor: _tierAccent[_tier - 1]),
-                    const SizedBox(height: 8),
-                    Text(_perkNames[p] ?? '$p', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFFF3E3C3))),
-                  ]),
-                ),
+            child: SvipPrivilegesGrid(level: _tier),
+          ),
+          const SizedBox(height: 18),
+          Center(
+            child: Column(children: [
+              const Text('Is level ki muft sawari', style: TextStyle(fontWeight: FontWeight.w800)),
+              const SizedBox(height: 6),
+              Bobbing(child: Text(rideLooks[svipRides[_tier]]?.emoji ?? '', style: const TextStyle(fontSize: 56))),
+              Text(rideNames[svipRides[_tier]] ?? '', style: const TextStyle(color: Color(0xFFFFE58A), fontWeight: FontWeight.w700)),
             ]),
           ),
         ] else ...[
