@@ -234,8 +234,11 @@ test('earnings + reseller endpoints', async () => {
   assert.equal(pay.status, 200, JSON.stringify(pay.body));
   assert.equal(pay.body.coins, 20 * 13600 + 20 * 6700);
   // settlement runs twice without duplicates
-  const s1 = await api(A).post('/earnings/settle', { type: 'week', period: 'current' });
-  const s2 = await api(A).post('/earnings/settle', { type: 'week', period: 'current' });
+  const OW = await guest('Malik');
+  await ctx.db('users').where({ id: OW.user.id }).update({ role: 'owner' });
+  assert.equal((await api(A).post('/earnings/settle', { type: 'week', period: 'current' })).status, 403);
+  const s1 = await api(OW).post('/earnings/settle', { type: 'week', period: 'current' });
+  const s2 = await api(OW).post('/earnings/settle', { type: 'week', period: 'current' });
   assert.equal(s1.status, 200, JSON.stringify(s1.body));
   assert.equal(s2.body.created, 0);
   const mine = await api(H).get('/earnings/settlements');
@@ -297,4 +300,51 @@ test('offers slider + bundle purchase grants coins, items and svip once', async 
   delete process.env.STORE_VERIFY_DISABLED;
   const nov = await request(ctx.app).post('/wallet/purchase').set(auth).send({ platform: 'android', productId: 'coins_700', orderId: 'x-123456', purchaseToken: 'tok' });
   assert.equal(nov.status, 501);
+});
+
+test('owner panel: officials, super admin teams, chat rules, manager -> bd chain', async () => {
+  process.env.OWNER_LOGIN = 'owner01';
+  process.env.OWNER_PASSWORD = 'secret-123';
+  const { seedOwner } = await import('../src/routes/panel.js');
+  await seedOwner(ctx.db);
+  await seedOwner(ctx.db); // idempotent
+  const bad = await request(ctx.app).post('/panel/api/login').send({ login: 'owner01', password: 'wrong-pass' });
+  assert.equal(bad.status, 401);
+  const lo = await request(ctx.app).post('/panel/api/login').send({ login: 'owner01', password: 'secret-123' });
+  assert.equal(lo.status, 200, JSON.stringify(lo.body));
+  const OWN = { token: lo.body.token };
+  const off = await api(OWN).post('/panel/api/officials', { name: 'Official One', login: 'off01', password: 'offpass1' });
+  assert.equal(off.status, 200, JSON.stringify(off.body));
+  const ol = await request(ctx.app).post('/panel/api/login').send({ login: 'off01', password: 'offpass1' });
+  const OFF = { token: ol.body.token };
+  assert.equal((await api(OFF).get('/panel/api/officials')).status, 403);
+  // app users cannot open the panel
+  assert.equal((await api(C).get('/panel/api/dashboard')).status, 403);
+  const S = await guest('Saima');
+  const add = await api(OFF).post('/panel/api/superadmins', { sid: S.user.sid });
+  assert.equal(add.status, 200, JSON.stringify(add.body));
+  const list = await api(OFF).get('/panel/api/superadmins');
+  assert.equal(list.body.superAdmins.length, 1);
+  // official chats only with own super admin
+  assert.equal((await api(OFF).post(`/panel/api/chats/${S.user.sid}`, { body: 'Salam' })).status, 200);
+  assert.equal((await api(OFF).post(`/panel/api/chats/${C.user.sid}`, { body: 'Hi' })).status, 403);
+  const inbox = await api(S).get(`/messages/${(await api(OFF).get('/panel/api/me')).body.user.sid}`);
+  assert.ok(inbox.body.messages.some((m) => m.body === 'Salam'));
+  // super admin -> manager -> bd, BD counts in SA team
+  const M = await guest('Manager');
+  const BD = await guest('Bdx');
+  assert.equal((await api(S).post('/admin/members', { sid: M.user.sid, role: 'manager' })).status, 200);
+  assert.equal((await api(M).post('/admin/members', { sid: BD.user.sid })).status, 200);
+  const bdRow = await ctx.db('users').where({ id: BD.user.id }).first();
+  assert.equal(bdRow.role, 'bd');
+  const list2 = await api(OFF).get('/panel/api/superadmins');
+  assert.equal(list2.body.superAdmins[0].bds, 1);
+  assert.equal(list2.body.superAdmins[0].managers, 1);
+  const mem = await api(S).get('/admin/members');
+  assert.ok(mem.body.members.some((u) => u.role === 'manager'));
+  const dash = await api(OWN).get('/panel/api/dashboard');
+  assert.equal(dash.status, 200, JSON.stringify(dash.body));
+  assert.ok(dash.body.roles.official >= 1);
+  const bill = await api(OFF).get(`/panel/api/superadmins/${S.user.sid}/bill`);
+  assert.equal(bill.status, 200, JSON.stringify(bill.body));
 });
