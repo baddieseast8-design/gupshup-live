@@ -4,7 +4,7 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import agora from 'agora-token';
 import { env, levelFromExp, expForLevel, SEAT_COUNT } from '../config.js';
-import { wrap, HttpError, publicUser, uniqueNumber, today } from '../util.js';
+import { wrap, HttpError, publicUser, uniqueNumber, today, isActive } from '../util.js';
 import { ensureSeats } from '../db.js';
 
 const { RtcTokenBuilder, RtcRole } = agora;
@@ -15,7 +15,7 @@ export async function loadSeats(db, roomId) {
     .leftJoin('users as u', 'u.id', 's.user_id')
     .where('s.room_id', roomId)
     .orderBy('s.seat_no')
-    .select('s.seat_no', 's.locked', 's.muted', 's.user_id', 'u.sid', 'u.name', 'u.avatar', 'u.svip_level', 'u.svip_until', 'u.queen_until', 'u.wealth_exp', 'u.charm_exp', 'u.role', 'u.country', 'u.gender', 'u.bio', 'u.id');
+    .select('s.seat_no', 's.locked', 's.muted', 's.user_id', 'u.sid', 'u.name', 'u.avatar', 'u.svip_level', 'u.svip_until', 'u.queen_until', 'u.wealth_exp', 'u.charm_exp', 'u.role', 'u.country', 'u.gender', 'u.bio', 'u.id', 'u.frame_id', 'u.frame_until', 'u.ride_id', 'u.ride_until');
   return rows.map((r) => ({
     no: r.seat_no,
     locked: !!r.locked,
@@ -261,6 +261,9 @@ export default function roomRoutes(db, rt) {
       if (action === 'lock') await db('room_seats').where({ room_id: room.id, seat_no: no }).update({ locked: true, user_id: null, muted: false });
       if (action === 'unlock') await db('room_seats').where({ room_id: room.id, seat_no: no }).update({ locked: false });
       if (action === 'kick' && seat.user_id) {
+        // SVIP5+ privilege: only the room owner can take them off a seat
+        const target = await db('users').where({ id: seat.user_id }).first();
+        if (room.owner_id !== me && target && isActive(target.svip_until) && target.svip_level >= 5) throw new HttpError(403, 'SVIP5+ ko sirf room owner hata sakta hai');
         await db('room_seats').where({ room_id: room.id, seat_no: no }).update({ user_id: null, muted: false });
         await rt.micStop(seat.user_id);
       }

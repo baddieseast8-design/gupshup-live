@@ -150,7 +150,7 @@ export default function adminRoutes(db, rt) {
         const base = active && target.svip_level === body.level ? new Date(target.svip_until).getTime() : Date.now();
         await trx('users').where({ id: target.id }).update({ svip_level: active ? Math.max(target.svip_level, body.level) : body.level, svip_until: new Date(base + body.days * DAY) });
       } else {
-        await trx('inventory').insert({ user_id: target.id, kind: body.kind, item_id: body.itemId || `${body.kind}_basic`, until_ms: Date.now() + body.days * DAY });
+        await trx('inventory').insert({ user_id: target.id, kind: body.kind === 'car' ? 'ride' : body.kind, item_id: body.itemId || (body.kind === 'car' ? 'rickshaw' : 'rose_vine'), until_ms: Date.now() + body.days * DAY });
       }
       await trx('messages').insert({ from_id: req.user.id, to_id: target.id, type: 'system', body: `Welcome gift: ${body.kind === 'svip' ? 'SVIP' + body.level : body.kind} (${body.days} din)`, created_ms: Date.now() });
     });

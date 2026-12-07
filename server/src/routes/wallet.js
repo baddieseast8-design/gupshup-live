@@ -1,8 +1,10 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { env, GIFTS, COIN_PACKS, SVIP_TIERS, SVIP_PERKS, QUEEN_PRICE } from '../config.js';
+import { env, GIFTS, COIN_PACKS, BUNDLES, SVIP_TIERS, SVIP_PERKS, QUEEN_PRICE } from '../config.js';
 import { wrap, HttpError, changeBalance, publicUser, privateUser, isActive } from '../util.js';
 import { diamondsForCoins } from '../policy.js';
+import { verifyPlayPurchase } from '../play.js';
+import { grantItem } from './store.js';
 
 const DAY = 86400e3;
 
@@ -80,7 +82,7 @@ export function walletRoutes(db) {
     res.json({ user: privateUser(req.user), packs: COIN_PACKS, txns });
   }));
 
-  // Store purchase. In production verify the purchase token with Google Play / App Store first.
+  // Google Play / App Store purchase of a coin pack or a bundle.
   r.post('/purchase', wrap(async (req, res) => {
     const body = z.object({
       platform: z.enum(['android', 'ios', 'dev']),
@@ -89,21 +91,46 @@ export function walletRoutes(db) {
       purchaseToken: z.string().optional(),
     }).parse(req.body);
     const pack = COIN_PACKS.find((p) => p.productId === body.productId);
-    if (!pack) throw new HttpError(400, 'Pack nahi mila');
-    if (body.platform === 'dev' && !env.devRecharge) throw new HttpError(403, 'Dev recharge band hai');
-    if (body.platform !== 'dev') {
-      // TODO: call Google Play Developer API (purchases.products.get) or App Store Server API here.
-      // Reject if not verified. Kept explicit so it is never silently skipped:
-      if (!process.env.STORE_VERIFY_DISABLED) throw new HttpError(501, 'Store verification abhi set nahi');
+    const bundle = BUNDLES.find((b) => b.productId === body.productId);
+    if (!pack && !bundle) throw new HttpError(400, 'Pack nahi mila');
+    let orderId = body.orderId;
+    if (body.platform === 'dev') {
+      if (!env.devRecharge) throw new HttpError(403, 'Dev recharge band hai');
+    } else if (body.platform === 'android') {
+      if (!body.purchaseToken) throw new HttpError(400, 'Purchase token nahi');
+      const v = await verifyPlayPurchase(body.productId, body.purchaseToken);
+      if (!v.ok && v.reason === 'not_configured' && !process.env.STORE_VERIFY_DISABLED) throw new HttpError(501, 'Play Store verification abhi set nahi');
+      if (!v.ok && v.reason !== 'not_configured') throw new HttpError(402, 'Purchase verify nahi hui');
+      if (v.ok) orderId = v.orderId;
+    } else if (!process.env.STORE_VERIFY_DISABLED) {
+      throw new HttpError(501, 'App Store verification abhi set nahi');
     }
-    const coins = await db.transaction(async (trx) => {
-      const dup = await trx('purchases').where({ order_id: body.orderId }).first();
+    const out = await db.transaction(async (trx) => {
+      const dup = await trx('purchases').where({ order_id: orderId }).first();
       if (dup) throw new HttpError(409, 'Ye order pehle hi use ho chuka');
-      await trx('purchases').insert({ order_id: body.orderId, user_id: req.user.id, platform: body.platform, product_id: pack.productId, coins: pack.coins, created_ms: Date.now() });
-      return changeBalance(trx, req.user.id, 'coins', pack.coins, 'recharge', body.orderId);
+      if (bundle?.oncePerUser) {
+        const before = await trx('purchases').where({ user_id: req.user.id, product_id: bundle.productId }).first();
+        if (before) throw new HttpError(409, 'Ye bundle sirf ek dafa milta hai');
+      }
+      const coinsAdded = pack ? pack.coins : bundle.coins;
+      await trx('purchases').insert({ order_id: orderId, user_id: req.user.id, platform: body.platform, product_id: body.productId, coins: coinsAdded, kind: bundle ? 'bundle' : 'coins', created_ms: Date.now() });
+      const bal = await changeBalance(trx, req.user.id, 'coins', coinsAdded, 'recharge', orderId);
+      if (bundle) {
+        for (const it of bundle.items) await grantItem(trx, req.user.id, it.kind, it.id, it.days);
+        if (bundle.svip) await grantSvip(trx, req.user.id, bundle.svip.level, bundle.svip.days);
+        await trx('messages').insert({ from_id: req.user.id, to_id: req.user.id, type: 'system', body: `${bundle.title} mil gaya: ${coinsAdded} gold aur tohfe`, created_ms: Date.now() });
+      }
+      return bal;
     });
-    res.json({ ok: true, coins });
+    res.json({ ok: true, coins: out, user: privateUser(await db('users').where({ id: req.user.id }).first()) });
   }));
+
+  async function grantSvip(trx, userId, level, days) {
+    const u = await trx('users').where({ id: userId }).first();
+    const active = isActive(u.svip_until);
+    const base = active && u.svip_level === level ? new Date(u.svip_until).getTime() : Date.now();
+    await trx('users').where({ id: userId }).update({ svip_level: active ? Math.max(u.svip_level, level) : level, svip_until: new Date(base + days * DAY) });
+  }
 
   // Reseller transfers coins to a user.
   r.post('/transfer', wrap(async (req, res) => {
