@@ -12,8 +12,8 @@ class AdminScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final role = context.watch<Session>().me?.role ?? '';
-    final title = role == 'superadmin' ? 'Super Admin Center' : role == 'bd' ? 'BD Center' : 'Agency Center';
-    final child = role == 'superadmin' ? 'BD' : role == 'bd' ? 'Agency' : 'Host';
+    final title = role == 'superadmin' ? 'Super Admin Center' : role == 'manager' ? 'Manager Center' : role == 'bd' ? 'BD Center' : 'Agency Center';
+    final child = role == 'superadmin' ? 'Team member' : role == 'manager' ? 'BD' : role == 'bd' ? 'Agency' : 'Host';
     return Scaffold(
       backgroundColor: AppColors.adminBg,
       appBar: AppBar(title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800))),
@@ -25,7 +25,14 @@ class AdminScreen extends StatelessWidget {
           if (role == 'superadmin') _row(context, Icons.paid, 'Coins reward dein', const _RewardScreen()),
         ]),
         const SizedBox(height: 12),
-        const Text('Salary bill aur USDT payment: payment provider aur qanooni setup ke baad add honge.', style: TextStyle(color: AppColors.muted, fontSize: 12)),
+        Text(
+          role == 'superadmin'
+              ? 'Aap ki team: Manager → BD → Agency → Host. Sawal ya masle ke liye apne Official ko Messages mein likhein.'
+              : role == 'manager'
+                  ? 'Manager BD banata hai. BD agencies, aur agencies hosts banati hain.'
+                  : 'Salary slips Kamai center mein milti hain.',
+          style: const TextStyle(color: AppColors.muted, fontSize: 12),
+        ),
       ]),
     );
   }
@@ -155,18 +162,31 @@ class _MembersScreenState extends State<_MembersScreen> {
         label: Text('${widget.childLabel} banayein'),
         onPressed: () async {
           final t = TextEditingController();
+          final isSa = context.read<Session>().me?.role == 'superadmin';
+          var pick = 'bd';
           final v = await showDialog<String>(
             context: context,
-            builder: (c) => AlertDialog(
-              title: const Text('User ki SID'),
-              content: TextField(controller: t, keyboardType: TextInputType.number),
-              actions: [FilledButton(onPressed: () => Navigator.pop(c, t.text.trim()), child: const Text('Add'))],
+            builder: (c) => StatefulBuilder(
+              builder: (c, setD) => AlertDialog(
+                title: const Text('User ki SID'),
+                content: Column(mainAxisSize: MainAxisSize.min, children: [
+                  TextField(controller: t, keyboardType: TextInputType.number, decoration: const InputDecoration(hintText: 'SID')),
+                  if (isSa) ...[
+                    const SizedBox(height: 12),
+                    Wrap(spacing: 8, children: [
+                      for (final r in const [('manager', 'Manager'), ('bd', 'BD'), ('agency', 'Agency')])
+                        ChoiceChip(label: Text(r.$2), selected: pick == r.$1, onSelected: (_) => setD(() => pick = r.$1)),
+                    ]),
+                  ],
+                ]),
+                actions: [FilledButton(onPressed: () => Navigator.pop(c, t.text.trim()), child: const Text('Add'))],
+              ),
             ),
           );
           final sid = int.tryParse(v ?? '');
           if (sid == null) return;
           try {
-            await api.post('/admin/members', {'sid': sid});
+            await api.post('/admin/members', {'sid': sid, if (isSa) 'role': pick});
             await _load();
           } catch (e) {
             if (context.mounted) toast(context, e.toString());
@@ -180,7 +200,7 @@ class _MembersScreenState extends State<_MembersScreen> {
                 ListTile(
                   leading: Avatar(user: u),
                   title: Text(u.name),
-                  subtitle: Text('SID ${u.sid}'),
+                  subtitle: Text('SID ${u.sid} · ${const {'manager': 'Manager', 'bd': 'BD', 'agency': 'Agency', 'host': 'Host'}[u.role] ?? u.role}'),
                   trailing: IconButton(
                     tooltip: 'Hatayein',
                     icon: const Icon(Icons.remove_circle_outline),

@@ -108,7 +108,7 @@ class MeScreen extends StatelessWidget {
     );
   }
 
-  String _staffTitle(String role) => role == 'superadmin' ? 'Super Admin Center' : role == 'bd' ? 'BD Center' : 'Agency Center';
+  String _staffTitle(String role) => role == 'superadmin' ? 'Super Admin Center' : role == 'manager' ? 'Manager Center' : role == 'bd' ? 'BD Center' : 'Agency Center';
 
   Future<void> _editName(BuildContext context, Session s) async {
     final t = TextEditingController(text: s.me?.name);

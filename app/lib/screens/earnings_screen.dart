@@ -508,31 +508,6 @@ class BdBillScreen extends StatelessWidget {
 class SuperAdminBillScreen extends StatelessWidget {
   const SuperAdminBillScreen({super.key});
 
-  Future<void> _settle(BuildContext context, String type, VoidCallback reload) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        backgroundColor: AppColors.surface,
-        title: Text(type == 'week' ? 'Pichla hafta band karein?' : 'Pichla mahina band karein?'),
-        content: Text(type == 'week'
-            ? 'Har host aur agency ki salary slip ban jayegi. \$20 se kam wali agencies ko gold foran mil jayega.'
-            : 'Har BD aur Super Admin ki salary slip ban jayegi aur recruit reward gold/beans mil jayenge.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Nahi')),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Band karein')),
-        ],
-      ),
-    );
-    if (ok != true || !context.mounted) return;
-    try {
-      final r = await context.read<Session>().api.post('/earnings/settle', {'type': type, 'period': 'last'});
-      if (context.mounted) toast(context, '${r['created']} nayi slips bani');
-      reload();
-    } catch (e) {
-      if (context.mounted) toast(context, '$e');
-    }
-  }
-
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: const Text('Super Admin bill')),
@@ -563,11 +538,7 @@ class SuperAdminBillScreen extends StatelessWidget {
                 ]),
               ),
               const SizedBox(height: 12),
-              Row(children: [
-                Expanded(child: OutlinedButton.icon(onPressed: () => _settle(context, 'week', reload), icon: const Icon(Icons.lock_clock), label: const Text('Hafta band'))),
-                const SizedBox(width: 10),
-                Expanded(child: OutlinedButton.icon(onPressed: () => _settle(context, 'month', reload), icon: const Icon(Icons.event_available), label: const Text('Mahina band'))),
-              ]),
+              const Text('Hafta aur mahina Owner control room se band karta hai; slips "Meri salary slips" mein aati hain.', style: TextStyle(color: AppColors.muted, fontSize: 12)),
               const SizedBox(height: 12),
               _Card(title: 'Agencies (${ags.length})', child: Column(children: [
                 for (final a in ags) _personRow(context, _m(a['agency']), usd(a['usd']), sub: 'BD: ${_m(a['bd'])['name'] ?? 'Seedhi'}', onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AgencyBillScreen(sid: asInt(_m(a['agency'])['sid']))))),
