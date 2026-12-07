@@ -4,14 +4,15 @@ import { wrap, HttpError, publicUser, weekRange, changeBalance } from '../util.j
 import { SVIP_TIERS, WELCOME_ITEM_PER_DAY, WELCOME_WEEKLY_POINTS, NEW_HOST_REWARD } from '../config.js';
 
 const DAY = 86400e3;
-// Who may create whom: superadmin -> bd, bd -> agency, agency -> host.
-const CHILD_ROLE = { superadmin: 'bd', bd: 'agency', agency: 'host' };
+// Who may create whom: superadmin -> manager | bd | agency, manager -> bd, bd -> agency, agency -> host.
+const CHILD_ROLE = { superadmin: 'bd', manager: 'bd', bd: 'agency', agency: 'host' };
+const SA_CHOICES = ['manager', 'bd', 'agency'];
 
 export default function adminRoutes(db, rt) {
   const r = Router();
 
   r.use((req, _res, next) => {
-    if (!['superadmin', 'bd', 'agency'].includes(req.user.role)) return next(new HttpError(403, 'Sirf Super Admin, BD ya Agency'));
+    if (!['superadmin', 'manager', 'bd', 'agency'].includes(req.user.role)) return next(new HttpError(403, 'Sirf Super Admin, Manager, BD ya Agency'));
     next();
   });
 
@@ -21,9 +22,15 @@ export default function adminRoutes(db, rt) {
       const agencies = await db('users').where({ bd_id: user.id, role: 'agency' }).pluck('id');
       return agencies.length ? db('users').whereIn('agency_id', agencies).where({ role: 'host' }).pluck('id') : [];
     }
-    const bds = await db('users').where({ created_by: user.id, role: 'bd' }).pluck('id');
-    const agencies = bds.length ? await db('users').whereIn('bd_id', bds).where({ role: 'agency' }).pluck('id') : [];
+    const bds = await bdsUnder(user);
+    const agencies = await db('users').where({ role: 'agency' }).whereIn('bd_id', [...bds, user.id]).pluck('id');
     return agencies.length ? db('users').whereIn('agency_id', agencies).where({ role: 'host' }).pluck('id') : [];
+  }
+
+  async function bdsUnder(user) {
+    if (user.role === 'manager') return db('users').where({ created_by: user.id, role: 'bd' }).pluck('id');
+    const managers = await db('users').where({ created_by: user.id, role: 'manager' }).pluck('id');
+    return db('users').where({ role: 'bd' }).whereIn('created_by', [user.id, ...managers]).pluck('id');
   }
 
   async function micHostsOver(ids, startMs, endMs, minMs) {
@@ -60,10 +67,11 @@ export default function adminRoutes(db, rt) {
       hostsMicOver0: await micHostsOver(hostIds, wk.startMs, wk.endMs, 0),
       hostsWithDiamondGifts: giftedHosts,
     };
-    if (u.role === 'superadmin') {
-      stats.totalBDs = Number((await db('users').where({ created_by: u.id, role: 'bd' }).count({ c: '*' }).first()).c);
-      const bds = await db('users').where({ created_by: u.id, role: 'bd' }).pluck('id');
-      stats.totalAgencies = bds.length ? Number((await db('users').whereIn('bd_id', bds).where({ role: 'agency' }).count({ c: '*' }).first()).c) : 0;
+    if (u.role === 'superadmin' || u.role === 'manager') {
+      const bds = await bdsUnder(u);
+      stats.totalBDs = bds.length;
+      if (u.role === 'superadmin') stats.totalManagers = Number((await db('users').where({ created_by: u.id, role: 'manager' }).count({ c: '*' }).first()).c);
+      stats.totalAgencies = Number((await db('users').where({ role: 'agency' }).whereIn('bd_id', [...bds, u.id]).count({ c: '*' }).first()).c);
     }
     if (u.role === 'bd') stats.totalAgencies = Number((await db('users').where({ bd_id: u.id, role: 'agency' }).count({ c: '*' }).first()).c);
     if (u.role === 'superadmin' || u.role === 'agency') {
@@ -80,20 +88,25 @@ export default function adminRoutes(db, rt) {
   // List my direct children (BDs / agencies / hosts).
   r.get('/members', wrap(async (req, res) => {
     const u = req.user;
-    const q = u.role === 'superadmin' ? { created_by: u.id, role: 'bd' } : u.role === 'bd' ? { bd_id: u.id, role: 'agency' } : { agency_id: u.id, role: 'host' };
-    const rows = await db('users').where(q).orderBy('id', 'desc').limit(500);
+    let rows;
+    if (u.role === 'superadmin') {
+      rows = await db('users').where((b) => b.where({ created_by: u.id }).whereIn('role', ['manager', 'bd']).orWhere((c) => c.where({ bd_id: u.id, role: 'agency' }))).orderBy('id', 'desc').limit(500);
+    } else {
+      const q = u.role === 'manager' ? { created_by: u.id, role: 'bd' } : u.role === 'bd' ? { bd_id: u.id, role: 'agency' } : { agency_id: u.id, role: 'host' };
+      rows = await db('users').where(q).orderBy('id', 'desc').limit(500);
+    }
     res.json({ members: rows.map(publicUser) });
   }));
 
   // Promote a user to the next role below mine, linked to me.
   r.post('/members', wrap(async (req, res) => {
     const u = req.user;
-    const body = z.object({ sid: z.number().int(), role: z.enum(['bd', 'agency']).optional() }).parse(req.body);
+    const body = z.object({ sid: z.number().int(), role: z.enum(['manager', 'bd', 'agency']).optional() }).parse(req.body);
     const target = await db('users').where({ sid: body.sid }).first();
     if (!target) throw new HttpError(404, 'User nahi mila');
     if (target.role !== 'user' && !(u.role === 'agency' && target.role === 'host' && !target.agency_id)) throw new HttpError(409, 'Is user ka role pehle se hai');
     // a Super Admin may also recruit agencies directly (acting as BD)
-    const role = u.role === 'superadmin' && body.role === 'agency' ? 'agency' : CHILD_ROLE[u.role];
+    const role = u.role === 'superadmin' && SA_CHOICES.includes(body.role) ? body.role : CHILD_ROLE[u.role];
     const upd = { role, created_by: u.id };
     if (role === 'agency') upd.bd_id = u.id;
     if (role === 'host') upd.agency_id = u.id;
@@ -106,7 +119,7 @@ export default function adminRoutes(db, rt) {
     const u = req.user;
     const target = await db('users').where({ sid: Number(req.params.sid) }).first();
     if (!target) throw new HttpError(404, 'User nahi mila');
-    const mine = (u.role === 'superadmin' && target.created_by === u.id) || (u.role === 'bd' && target.bd_id === u.id) || (u.role === 'agency' && target.agency_id === u.id);
+    const mine = ((u.role === 'superadmin' || u.role === 'manager') && (target.created_by === u.id || target.bd_id === u.id)) || (u.role === 'bd' && target.bd_id === u.id) || (u.role === 'agency' && target.agency_id === u.id);
     if (!mine) throw new HttpError(403, 'Ye member aap ka nahi');
     await db('users').where({ id: target.id }).update({ role: 'user', agency_id: null, bd_id: null });
     res.json({ ok: true });

@@ -22,7 +22,7 @@ export default function earningsRoutes(db) {
     if (!req.query.sid) return req.user;
     const t = await db('users').where({ sid: Number(req.query.sid) }).first();
     if (!t) throw new HttpError(404, 'User nahi mila');
-    if (req.user.role === 'superadmin') return t;
+    if (['superadmin', 'owner', 'official'].includes(req.user.role)) return t;
     if (allowed(t)) return t;
     throw new HttpError(403, 'Is user ka data aap nahi dekh sakte');
   }
@@ -84,7 +84,7 @@ export default function earningsRoutes(db) {
 
   // Super Admin closes a week (hosts + agencies) or a month (BDs + super admin). Safe to run twice.
   r.post('/settle', wrap(async (req, res) => {
-    if (req.user.role !== 'superadmin') throw new HttpError(403, 'Sirf Super Admin');
+    if (req.user.role !== 'owner') throw new HttpError(403, 'Hafta/mahina sirf Owner band karta hai');
     const body = z.object({ type: z.enum(['week', 'month']), period: z.string().default('last') }).parse(req.body);
     let created = 0;
     if (body.type === 'week') {
@@ -130,8 +130,16 @@ export default function earningsRoutes(db) {
     res.json({ ok: true, created });
   }));
 
+  r.get('/settlements/all', wrap(async (req, res) => {
+    if (req.user.role !== 'owner') throw new HttpError(403, 'Sirf Owner');
+    const q = db('settlements as s').join('users as u', 'u.id', 's.user_id').orderBy('s.id', 'desc').limit(300).select('s.*', 'u.name', 'u.sid', 'u.role');
+    if (req.query.status) q.where('s.status', String(req.query.status));
+    const rows = await q;
+    res.json({ settlements: rows.map((s) => ({ ...s, sid: Number(s.sid), usd: Number(s.usd), coins: Number(s.coins), beans: Number(s.beans), details: JSON.parse(s.details) })) });
+  }));
+
   r.post('/settlements/:id/paid', wrap(async (req, res) => {
-    if (req.user.role !== 'superadmin') throw new HttpError(403, 'Sirf Super Admin');
+    if (req.user.role !== 'owner') throw new HttpError(403, 'Sirf Owner');
     const n = await db('settlements').where({ id: Number(req.params.id) }).update({ status: 'paid' });
     if (!n) throw new HttpError(404, 'Settlement nahi mila');
     res.json({ ok: true });

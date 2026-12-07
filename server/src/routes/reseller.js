@@ -44,7 +44,7 @@ export default function resellerRoutes(db) {
 
   // Super Admin makes someone a reseller (bond is collected outside the app).
   r.post('/grant', wrap(async (req, res) => {
-    if (req.user.role !== 'superadmin') throw new HttpError(403, 'Sirf Super Admin');
+    if (!['superadmin', 'owner'].includes(req.user.role)) throw new HttpError(403, 'Sirf Super Admin ya Owner');
     const body = z.object({ sid: z.number().int(), type: z.enum(['private', 'public']), bondUsd: z.number().min(0).default(0) }).parse(req.body);
     const u = await db('users').where({ sid: body.sid }).first();
     if (!u) throw new HttpError(404, 'User nahi mila');
@@ -57,7 +57,7 @@ export default function resellerRoutes(db) {
   }));
 
   r.post('/suspend', wrap(async (req, res) => {
-    if (req.user.role !== 'superadmin') throw new HttpError(403, 'Sirf Super Admin');
+    if (!['superadmin', 'owner'].includes(req.user.role)) throw new HttpError(403, 'Sirf Super Admin ya Owner');
     const body = z.object({ sid: z.number().int(), suspended: z.boolean() }).parse(req.body);
     await db('users').where({ sid: body.sid }).update({ reseller_suspended: body.suspended });
     res.json({ ok: true });
@@ -71,7 +71,7 @@ export default function resellerRoutes(db) {
 
   // Super Admin records a USD/USDT payment received from a reseller and credits gold.
   r.post('/recharge', wrap(async (req, res) => {
-    if (req.user.role !== 'superadmin') throw new HttpError(403, 'Sirf Super Admin');
+    if (!['superadmin', 'owner'].includes(req.user.role)) throw new HttpError(403, 'Sirf Super Admin ya Owner');
     const body = z.object({ sid: z.number().int(), usd: z.number().positive().max(1_000_000), txRef: z.string().min(4).max(120) }).parse(req.body);
     const u = await db('users').where({ sid: body.sid }).first();
     if (!u || !u.reseller_type) throw new HttpError(400, 'Ye user reseller nahi');

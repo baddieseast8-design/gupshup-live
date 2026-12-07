@@ -1,0 +1,234 @@
+import { Router } from 'express';
+import { z } from 'zod';
+import bcrypt from 'bcryptjs';
+import rateLimit from 'express-rate-limit';
+import { wrap, HttpError, signToken, publicUser, privateUser, uniqueNumber, authRequired } from '../util.js';
+import { superAdminMonth, monthRange } from '../earnings.js';
+
+// ---------------------------------------------------------------------------
+// Web back office for the app owner and officials.
+//   Owner    -> creates officials, sees everything, bans users, edits offers
+//   Official -> builds a team of Super Admins and talks only to them
+// Super Admins, managers, BDs, agencies and hosts work inside the app.
+// ---------------------------------------------------------------------------
+
+const loginSchema = z.object({ login: z.string().trim().min(3).max(40), password: z.string().min(6).max(100) });
+
+/** Create or update the owner account from OWNER_LOGIN / OWNER_PASSWORD. */
+export async function seedOwner(db) {
+  const login = process.env.OWNER_LOGIN;
+  const password = process.env.OWNER_PASSWORD;
+  if (!login || !password) return;
+  const hash = await bcrypt.hash(password, 10);
+  const existing = await db('users').where({ phone_panel: login }).first();
+  if (existing) {
+    if (!(await bcrypt.compare(password, existing.panel_hash || ''))) await db('users').where({ id: existing.id }).update({ panel_hash: hash, role: 'owner' });
+    return;
+  }
+  const sid = await uniqueNumber(db, 'users', 'sid', 8);
+  await db('users').insert({ sid, name: 'Owner', role: 'owner', phone_panel: login, panel_hash: hash, coins: 0 });
+}
+
+export default function panelRoutes(db, rt) {
+  const r = Router();
+  const limiter = rateLimit({ windowMs: 60_000, limit: process.env.NODE_ENV === 'test' ? 1000 : 10, standardHeaders: true, legacyHeaders: false });
+
+  r.post('/login', limiter, wrap(async (req, res) => {
+    const body = loginSchema.parse(req.body);
+    const u = await db('users').where({ phone_panel: body.login }).first();
+    if (!u || !u.panel_hash || !(await bcrypt.compare(body.password, u.panel_hash))) throw new HttpError(401, 'Login ya password ghalat');
+    if (u.banned) throw new HttpError(403, 'Account band hai');
+    if (!['owner', 'official'].includes(u.role)) throw new HttpError(403, 'Panel sirf Owner aur Official ke liye');
+    res.json({ token: signToken(u), user: privateUser(u) });
+  }));
+
+  r.use(authRequired(db));
+  r.use((req, _res, next) => {
+    if (!['owner', 'official'].includes(req.user.role)) return next(new HttpError(403, 'Panel sirf Owner aur Official ke liye'));
+    next();
+  });
+  const ownerOnly = (req) => {
+    if (req.user.role !== 'owner') throw new HttpError(403, 'Sirf Owner');
+  };
+
+  r.get('/me', (req, res) => res.json({ user: privateUser(req.user), login: req.user.phone_panel }));
+
+  r.post('/password', wrap(async (req, res) => {
+    const body = z.object({ old: z.string(), password: z.string().min(6).max(100) }).parse(req.body);
+    if (!(await bcrypt.compare(body.old, req.user.panel_hash || ''))) throw new HttpError(400, 'Purana password ghalat');
+    await db('users').where({ id: req.user.id }).update({ panel_hash: await bcrypt.hash(body.password, 10) });
+    res.json({ ok: true });
+  }));
+
+  // ---- dashboard
+  r.get('/dashboard', wrap(async (req, res) => {
+    const count = async (q) => Number((await q.count({ c: '*' }).first()).c);
+    const dayStart = Date.now() - 86400e3;
+    const mySAs = req.user.role === 'owner' ? null : await db('users').where({ role: 'superadmin', created_by: req.user.id }).pluck('id');
+    const roles = {};
+    for (const role of ['official', 'superadmin', 'manager', 'bd', 'agency', 'host', 'user']) roles[role] = await count(db('users').where({ role }));
+    const sum = async (table, col, since) => Number((await db(table).where('created_ms', '>=', since).sum({ s: col }).first()).s || 0);
+    res.json({
+      role: req.user.role,
+      roles,
+      mySuperAdmins: mySAs ? mySAs.length : roles.superadmin,
+      rooms: await count(db('rooms')),
+      today: {
+        newUsers: await count(db('users').where('created_at', '>=', new Date(dayStart).toISOString().slice(0, 19).replace('T', ' '))),
+        giftGold: await sum('gift_txn', 'coins', dayStart),
+        storePurchases: await count(db('purchases').where('created_ms', '>=', dayStart)),
+        purchasedGold: await sum('purchases', 'coins', dayStart),
+      },
+    });
+  }));
+
+  // ---- officials (owner)
+  r.get('/officials', wrap(async (req, res) => {
+    ownerOnly(req);
+    const rows = await db('users').where({ role: 'official' }).orderBy('id', 'desc');
+    const out = [];
+    for (const o of rows) {
+      const n = Number((await db('users').where({ role: 'superadmin', created_by: o.id }).count({ c: '*' }).first()).c);
+      out.push({ ...publicUser(o), login: o.phone_panel, banned: !!o.banned, superAdmins: n });
+    }
+    res.json({ officials: out });
+  }));
+
+  r.post('/officials', wrap(async (req, res) => {
+    ownerOnly(req);
+    const body = loginSchema.extend({ name: z.string().trim().min(2).max(30) }).parse(req.body);
+    if (await db('users').where({ phone_panel: body.login }).first()) throw new HttpError(409, 'Ye login pehle se hai');
+    const sid = await uniqueNumber(db, 'users', 'sid', 8);
+    await db('users').insert({ sid, name: body.name, role: 'official', created_by: req.user.id, phone_panel: body.login, panel_hash: await bcrypt.hash(body.password, 10), coins: 0 });
+    res.json({ ok: true, sid });
+  }));
+
+  r.patch('/officials/:sid', wrap(async (req, res) => {
+    ownerOnly(req);
+    const body = z.object({ banned: z.boolean().optional(), password: z.string().min(6).max(100).optional(), name: z.string().trim().min(2).max(30).optional() }).parse(req.body);
+    const o = await db('users').where({ sid: Number(req.params.sid), role: 'official' }).first();
+    if (!o) throw new HttpError(404, 'Official nahi mila');
+    const upd = {};
+    if (body.banned !== undefined) upd.banned = body.banned;
+    if (body.name) upd.name = body.name;
+    if (body.password) upd.panel_hash = await bcrypt.hash(body.password, 10);
+    if (Object.keys(upd).length) await db('users').where({ id: o.id }).update(upd);
+    res.json({ ok: true });
+  }));
+
+  // ---- super admins
+  async function mySuperAdmin(req, sid) {
+    const sa = await db('users').where({ sid: Number(sid), role: 'superadmin' }).first();
+    if (!sa) throw new HttpError(404, 'Super Admin nahi mila');
+    if (req.user.role === 'official' && sa.created_by !== req.user.id) throw new HttpError(403, 'Ye Super Admin aap ki team mein nahi');
+    return sa;
+  }
+
+  r.get('/superadmins', wrap(async (req, res) => {
+    let q = db('users as s').leftJoin('users as o', 'o.id', 's.created_by').where('s.role', 'superadmin');
+    if (req.user.role === 'official') q = q.where('s.created_by', req.user.id);
+    const rows = await q.select('s.*', 'o.name as official_name', 'o.sid as official_sid').orderBy('s.id', 'desc');
+    const out = [];
+    for (const s of rows) {
+      const managers = await db('users').where({ created_by: s.id, role: 'manager' }).pluck('id');
+      const bds = Number((await db('users').where({ role: 'bd' }).whereIn('created_by', [s.id, ...managers]).count({ c: '*' }).first()).c);
+      const unread = Number((await db('messages').where({ from_id: s.id, to_id: req.user.id, read: false }).count({ c: '*' }).first()).c);
+      out.push({ ...publicUser(s), banned: !!s.banned, official: s.official_name ? { name: s.official_name, sid: Number(s.official_sid) } : null, managers: managers.length, bds, unread });
+    }
+    res.json({ superAdmins: out });
+  }));
+
+  // Make an app user a Super Admin in my team (official), or in an official's team (owner).
+  r.post('/superadmins', wrap(async (req, res) => {
+    const body = z.object({ sid: z.number().int(), officialSid: z.number().int().optional() }).parse(req.body);
+    let parentId = req.user.id;
+    if (req.user.role === 'owner') {
+      if (!body.officialSid) throw new HttpError(400, 'Official chunein');
+      const o = await db('users').where({ sid: body.officialSid, role: 'official' }).first();
+      if (!o) throw new HttpError(404, 'Official nahi mila');
+      parentId = o.id;
+    }
+    const u = await db('users').where({ sid: body.sid }).first();
+    if (!u) throw new HttpError(404, 'Is SID ka user nahi mila');
+    if (u.role !== 'user') throw new HttpError(409, `Is user ka role pehle se ${u.role} hai`);
+    await db('users').where({ id: u.id }).update({ role: 'superadmin', created_by: parentId });
+    await db('messages').insert({ from_id: parentId, to_id: u.id, type: 'system', body: 'Mubarak ho! Aap ab Super Admin hain. Sawal ke liye apne Official ko yahin message karein.', created_ms: Date.now() });
+    rt?.emitUser?.(u.id, 'profile:update', { user: publicUser(await db('users').where({ id: u.id }).first()) });
+    res.json({ ok: true });
+  }));
+
+  r.delete('/superadmins/:sid', wrap(async (req, res) => {
+    const sa = await mySuperAdmin(req, req.params.sid);
+    await db('users').where({ id: sa.id }).update({ role: 'user', created_by: null });
+    rt?.emitUser?.(sa.id, 'profile:update', { user: publicUser(await db('users').where({ id: sa.id }).first()) });
+    res.json({ ok: true });
+  }));
+
+  r.get('/superadmins/:sid/bill', wrap(async (req, res) => {
+    const sa = await mySuperAdmin(req, req.params.sid);
+    const key = /^\d{4}-\d{2}$/.test(String(req.query.month || '')) ? String(req.query.month) : null;
+    const mo = monthRange(key);
+    const m = await superAdminMonth(db, sa.id, mo);
+    res.json({
+      month: mo.key,
+      superAdmin: publicUser(sa),
+      pay: m.pay,
+      agencies: m.agencies.map((x) => ({ agency: publicUser(x.agency), bd: publicUser(x.bd), usd: x.usd })),
+      direct: m.direct.map((x) => ({ agency: publicUser(x.agency), usd: x.usd })),
+    });
+  }));
+
+  // ---- chat: officials talk only to their own Super Admins; the owner talks to officials and Super Admins
+  async function chatPeer(req, sid) {
+    const peer = await db('users').where({ sid: Number(sid) }).first();
+    if (!peer) throw new HttpError(404, 'User nahi mila');
+    if (req.user.role === 'official') {
+      if (peer.role !== 'superadmin' || peer.created_by !== req.user.id) throw new HttpError(403, 'Official sirf apne Super Admins se baat kar sakta hai');
+    } else if (!['official', 'superadmin'].includes(peer.role)) {
+      throw new HttpError(403, 'Owner yahan Officials aur Super Admins se baat karta hai');
+    }
+    return peer;
+  }
+
+  r.get('/chats/:sid', wrap(async (req, res) => {
+    const peer = await chatPeer(req, req.params.sid);
+    const me = req.user.id;
+    const rows = await db('messages')
+      .where((b) => b.where({ from_id: me, to_id: peer.id }).orWhere({ from_id: peer.id, to_id: me }))
+      .orderBy('id', 'desc').limit(200);
+    await db('messages').where({ from_id: peer.id, to_id: me, read: false }).update({ read: true });
+    res.json({ peer: publicUser(peer), messages: rows.reverse().map((m) => ({ id: m.id, mine: m.from_id === me, type: m.type, body: m.body, at: Number(m.created_ms) })) });
+  }));
+
+  r.post('/chats/:sid', wrap(async (req, res) => {
+    const peer = await chatPeer(req, req.params.sid);
+    const body = z.object({ body: z.string().trim().min(1).max(2000) }).parse(req.body);
+    const created_ms = Date.now();
+    const [row] = await db('messages').insert({ from_id: req.user.id, to_id: peer.id, type: 'text', body: body.body, created_ms }).returning('id');
+    const id = typeof row === 'object' ? row.id : row;
+    rt?.emitUser?.(peer.id, 'dm', { from: publicUser(req.user), message: { id, type: 'text', body: body.body, at: created_ms, mine: false } });
+    res.json({ ok: true, id });
+  }));
+
+  // ---- users (owner)
+  r.get('/users', wrap(async (req, res) => {
+    ownerOnly(req);
+    const q = String(req.query.q || '').trim();
+    let query = db('users').orderBy('id', 'desc').limit(50);
+    if (q) query = /^\d+$/.test(q) ? query.where({ sid: Number(q) }) : query.where('name', 'like', `%${q}%`);
+    const rows = await query;
+    res.json({ users: rows.map((u) => ({ ...privateUser(u), banned: !!u.banned })) });
+  }));
+
+  r.post('/users/:sid/ban', wrap(async (req, res) => {
+    ownerOnly(req);
+    const body = z.object({ banned: z.boolean() }).parse(req.body);
+    const u = await db('users').where({ sid: Number(req.params.sid) }).first();
+    if (!u) throw new HttpError(404, 'User nahi mila');
+    if (u.role === 'owner') throw new HttpError(400, 'Owner ko band nahi kar sakte');
+    await db('users').where({ id: u.id }).update({ banned: body.banned });
+    res.json({ ok: true });
+  }));
+
+  return r;
+}
