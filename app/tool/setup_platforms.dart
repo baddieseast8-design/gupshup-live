@@ -4,6 +4,7 @@ import 'dart:io';
 
 void main() {
   _android();
+  _gradle();
   _ios();
   stdout.writeln('Platform setup mukammal.');
 }
@@ -32,6 +33,49 @@ void _android() {
   }
   f.writeAsStringSync(s);
   stdout.writeln('Android manifest update ho gaya.');
+}
+
+// Some plugins (agora_rtc_engine) still compile against an old Android SDK,
+// while their androidx dependencies need SDK 34+. Raise it for every plugin.
+void _gradle() {
+  const marker = '// gupshup: plugin compileSdk';
+  final kts = File('android/build.gradle.kts');
+  final groovy = File('android/build.gradle');
+  if (kts.existsSync()) {
+    final s = kts.readAsStringSync();
+    if (s.contains(marker)) return;
+    const block = '''
+$marker
+subprojects {
+    afterEvaluate {
+        if (plugins.hasPlugin("com.android.library")) {
+            extensions.configure<com.android.build.gradle.LibraryExtension>("android") {
+                compileSdk = 35
+            }
+        }
+    }
+}
+
+''';
+    kts.writeAsStringSync(block + s);
+    stdout.writeln('build.gradle.kts update ho gaya.');
+  } else if (groovy.existsSync()) {
+    final s = groovy.readAsStringSync();
+    if (s.contains(marker)) return;
+    const block = '''
+$marker
+subprojects {
+    afterEvaluate { p ->
+        if (p.plugins.hasPlugin("com.android.library")) {
+            p.android { compileSdkVersion 35 }
+        }
+    }
+}
+
+''';
+    groovy.writeAsStringSync(block + s);
+    stdout.writeln('build.gradle update ho gaya.');
+  }
 }
 
 void _ios() {
