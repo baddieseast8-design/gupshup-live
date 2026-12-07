@@ -5,6 +5,7 @@ import '../state/room_controller.dart';
 import '../theme.dart';
 import 'common.dart';
 import 'fx.dart';
+import 'decor.dart';
 
 class GiftVisual {
   const GiftVisual(this.icon, this.color);
@@ -83,7 +84,7 @@ class _RoomFxLayerState extends State<RoomFxLayer> with TickerProviderStateMixin
   final List<_Combo> _combos = [];
   final List<RoomFx> _entryQueue = [];
   RoomFx? _entry;
-  late final AnimationController _entryC = AnimationController(vsync: this, duration: const Duration(milliseconds: 3200));
+  late final AnimationController _entryC = AnimationController(vsync: this, duration: const Duration(milliseconds: 4200));
 
   @override
   void initState() {
@@ -177,25 +178,15 @@ class _RoomFxLayerState extends State<RoomFxLayer> with TickerProviderStateMixin
             for (final c in _combos) _ComboStrip(key: ValueKey(c.key), combo: c),
           ]),
         ),
-        // VIP entry float
+        // VIP / ride entry
         if (_entry != null)
           Positioned(
-            top: 120,
-            left: 12,
-            right: 12,
+            top: 112,
+            left: 8,
+            right: 8,
             child: AnimatedBuilder(
               animation: _entryC,
-              builder: (_, child) {
-                final t = _entryC.value;
-                // slide in from the right, hold, slide out to the left
-                final x = t < 0.25
-                    ? w * (1 - Curves.easeOutCubic.transform(t / 0.25))
-                    : t > 0.8
-                        ? -w * Curves.easeInCubic.transform((t - 0.8) / 0.2)
-                        : 0.0;
-                return Transform.translate(offset: Offset(x, 0), child: child);
-              },
-              child: _EntryFloat(user: _entry!.from),
+              builder: (_, __) => RideEntry(user: _entry!.from, t: _entryC.value, width: w),
             ),
           ),
         // big gift celebration
@@ -250,34 +241,6 @@ class _ComboStrip extends StatelessWidget {
           ),
         ]),
       ),
-    );
-  }
-}
-
-class _EntryFloat extends StatelessWidget {
-  const _EntryFloat({required this.user});
-  final AppUser user;
-  @override
-  Widget build(BuildContext context) {
-    final colors = user.queen ? queenFrameColors : svipFrameColors[(user.svipLevel - 1).clamp(0, 7)];
-    return Container(
-      height: 52,
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(26),
-        gradient: LinearGradient(colors: [colors[0], colors[0].withAlpha(60)]),
-        border: Border.all(color: colors[1], width: 1.5),
-      ),
-      child: Row(children: [
-        SvipFrame(level: user.svipLevel, queen: user.queen, size: 38, child: Avatar(user: user, size: 38)),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Text.rich(TextSpan(children: [
-            TextSpan(text: user.name, style: display(16, color: colors[1])),
-            const TextSpan(text: '  aa gaye'),
-          ]), overflow: TextOverflow.ellipsis),
-        ),
-      ]),
     );
   }
 }

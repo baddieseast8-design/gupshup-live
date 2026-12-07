@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../models.dart';
 import '../theme.dart';
 import 'fx.dart';
+import 'decor.dart';
 
 class Avatar extends StatelessWidget {
   const Avatar({super.key, required this.user, this.size = 44, this.ring, this.square = false});
@@ -70,7 +71,7 @@ class UserBadges extends StatelessWidget {
 /// Name colored by SVIP level (SVIP "color name" perk).
 Color nameColor(AppUser u) {
   if (u.queen) return const Color(0xFFFF7A7A);
-  const c = [Colors.white, Color(0xFFE8B07A), Color(0xFF5EEAD4), Color(0xFF4ADE80), Color(0xFF38BDF8), Color(0xFF60A5FA), Color(0xFFC084FC), Color(0xFFFB923C), Color(0xFFF87171)];
+  const c = [Colors.white, Colors.white, Color(0xFF5EEAD4), Color(0xFF4ADE80), Color(0xFF38BDF8), Color(0xFF60A5FA), Color(0xFFC084FC), Color(0xFFFB923C), Color(0xFFF87171)];
   return c[u.svipLevel.clamp(0, 8)];
 }
 
@@ -102,6 +103,14 @@ class FramedAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final a = Avatar(user: user, size: size);
+    if (user.frame != null && frameLooks.containsKey(user.frame)) {
+      // keep the same footprint as the SVIP ring so layouts don't jump
+      return SizedBox(
+        width: size + 8,
+        height: size + 8,
+        child: OverflowBox(maxWidth: DecorFrame.outer(size), maxHeight: DecorFrame.outer(size), child: DecorFrame(frameId: user.frame!, size: size, child: a)),
+      );
+    }
     if (user.svipLevel <= 0 && !user.queen) return a;
     return SvipFrame(level: user.svipLevel, queen: user.queen, size: size, child: a);
   }
