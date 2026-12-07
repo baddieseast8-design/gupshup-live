@@ -34,7 +34,7 @@ jobs:
           flutter create --org com.gupshuplive --platforms android .
           dart run tool/setup_platforms.dart
           flutter pub get
-          flutter build apk --release --split-per-abi --target-platform android-arm64
+          flutter build apk --release --split-per-abi --target-platform android-arm64 --dart-define=API_URL=https://gupshup-live-production.up.railway.app
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: apk-${{ github.run_number }}
