@@ -43,7 +43,14 @@ async function joinRoom(who, s, password) {
 }
 
 before(async () => {
-  ctx = await createApp({ db: makeDb({ client: 'better-sqlite3', connection: ':memory:' }), sendSms: async () => {} });
+  let db;
+  if (process.env.TEST_PG_URL) {
+    db = makeDb({ client: 'pg', connection: process.env.TEST_PG_URL });
+    await db.raw('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
+  } else {
+    db = makeDb({ client: 'better-sqlite3', connection: ':memory:' });
+  }
+  ctx = await createApp({ db, sendSms: async () => {} });
   await new Promise((r) => ctx.server.listen(0, r));
   base = `http://localhost:${ctx.server.address().port}`;
   A = await guest('Ali');
