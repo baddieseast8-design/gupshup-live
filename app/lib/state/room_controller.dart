@@ -46,6 +46,9 @@ class RoomController extends ChangeNotifier {
   bool micOn = false;
   final Set<int> speaking = {};
   final StreamController<RoomFx> fx = StreamController<RoomFx>.broadcast();
+  /// userId -> (emoji, nonce) for stickers currently showing over a seat
+  final Map<int, (String, int)> stickers = {};
+  int _stickerNonce = 0;
 
   RtcEngine? _engine;
   bool _broadcaster = false;
@@ -135,12 +138,27 @@ class RoomController extends ChangeNotifier {
       rt.on('room:enter', (d) {
         final u = AppUser.fromJson(Map<String, dynamic>.from((d as Map)['user'] as Map));
         _add(RoomLine('enter', 'room mein aa gaye', user: u));
-        if (u.svipLevel > 0 || u.queen) fx.add(RoomFx.entry(u));
+        if (u.svipLevel > 0 || u.queen || u.ride != null) fx.add(RoomFx.entry(u));
         notifyListeners();
       }),
       rt.on('chat', (d) {
         final m = Map<String, dynamic>.from(d as Map);
         _add(RoomLine('chat', m['text'] as String, user: AppUser.fromJson(Map<String, dynamic>.from(m['user'] as Map))));
+        notifyListeners();
+      }),
+      rt.on('sticker', (d) {
+        final m = Map<String, dynamic>.from(d as Map);
+        final u = AppUser.fromJson(Map<String, dynamic>.from(m['user'] as Map));
+        final emoji = '${m['emoji']}';
+        final n = ++_stickerNonce;
+        stickers[u.id] = (emoji, n);
+        if (!seats.any((s) => s.user?.id == u.id)) _add(RoomLine('sticker', emoji, user: u));
+        Timer(const Duration(milliseconds: 2800), () {
+          if (stickers[u.id]?.$2 == n) {
+            stickers.remove(u.id);
+            notifyListeners();
+          }
+        });
         notifyListeners();
       }),
       rt.on('dice', (d) {
@@ -285,6 +303,11 @@ class RoomController extends ChangeNotifier {
   Future<String?> sendChat(String text) async {
     final res = await session.rt.request('room:chat', {'roomId': roomId, 'text': text});
     return res['ok'] == true ? null : (res['error'] as String? ?? 'Message nahi gaya');
+  }
+
+  Future<String?> sendSticker(String pack, int index) async {
+    final res = await session.rt.request('room:sticker', {'roomId': roomId, 'pack': pack, 'index': index});
+    return res['ok'] == true ? null : (res['error'] as String? ?? 'Sticker nahi gaya');
   }
 
   Future<String?> rollDice() async {
