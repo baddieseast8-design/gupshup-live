@@ -1,11 +1,17 @@
 import knexFactory from 'knex';
+import pg from 'pg';
+
+// Postgres sends BIGINT and NUMERIC as strings; our values fit in a JS number.
+pg.types.setTypeParser(20, (v) => (v === null ? null : Number(v)));
+pg.types.setTypeParser(1700, (v) => (v === null ? null : Number(v)));
 import { env, SEAT_COUNT } from './config.js';
 
 export function makeDb(overrides = {}) {
   const client = overrides.client || env.dbClient;
   const connection = overrides.connection || env.databaseUrl;
   if (client === 'pg') {
-    return knexFactory({ client: 'pg', connection, pool: { min: 1, max: 10 } });
+    const ssl = /sslmode=require/.test(String(connection)) ? { rejectUnauthorized: false } : undefined;
+    return knexFactory({ client: 'pg', connection: ssl ? { connectionString: connection, ssl } : connection, pool: { min: 0, max: 10 } });
   }
   return knexFactory({
     client: 'better-sqlite3',
