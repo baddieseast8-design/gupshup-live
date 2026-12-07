@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="ur-Latn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gupshup Live · Control Room</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Figtree:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="panel.css">
+</head>
+<body>
+<div id="login" class="login hidden">
+  <form id="loginForm" class="login-card">
+    <div class="brand"><span class="dot"></span>Gupshup Live</div>
+    <h1>Control Room</h1>
+    <p class="muted">Owner aur Officials ke liye</p>
+    <label>Login<input name="login" autocomplete="username" required></label>
+    <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+    <button class="btn gold" type="submit">Andar jayein</button>
+    <p id="loginErr" class="err"></p>
+  </form>
+</div>
+
+<div id="app" class="shell hidden">
+  <aside class="side">
+    <div class="brand"><span class="dot"></span>Gupshup Live</div>
+    <nav id="nav"></nav>
+    <div class="me">
+      <div id="meName"></div>
+      <div id="meRole" class="muted small"></div>
+      <button id="logout" class="link">Logout</button>
+    </div>
+  </aside>
+  <main>
+    <header class="top">
+      <button id="menuBtn" class="menu" aria-label="Menu">☰</button>
+      <h2 id="title"></h2>
+    </header>
+    <section id="view"></section>
+  </main>
+</div>
+<div id="toast" class="toast"></div>
+<script src="panel.js"></script>
+</body>
+</html>
