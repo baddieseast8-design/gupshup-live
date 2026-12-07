@@ -75,7 +75,9 @@ export async function bdMonth(db, bdId, mo) {
 }
 
 export async function superAdminMonth(db, saId, mo) {
-  const bds = await db('users').where({ created_by: saId, role: 'bd' });
+  // BDs recruited by the super admin or by one of their managers
+  const managers = await db('users').where({ created_by: saId, role: 'manager' }).pluck('id');
+  const bds = await db('users').where({ role: 'bd' }).whereIn('created_by', [saId, ...managers]);
   const all = [];
   for (const bd of bds) {
     const agencies = await db('users').where({ bd_id: bd.id, role: 'agency' });

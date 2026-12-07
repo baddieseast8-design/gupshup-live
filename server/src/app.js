@@ -16,6 +16,9 @@ import earningsRoutes from './routes/earnings.js';
 import resellerRoutes from './routes/reseller.js';
 import storeRoutes from './routes/store.js';
 import offerRoutes from './routes/offers.js';
+import panelRoutes, { seedOwner } from './routes/panel.js';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
 
 async function defaultSendSms(phone, text) {
   // Wire a real SMS provider here (Twilio, Jazz/Zong bulk SMS, etc.).
@@ -24,6 +27,7 @@ async function defaultSendSms(phone, text) {
 
 export async function createApp({ db = makeDb(), sendSms = defaultSendSms } = {}) {
   await migrate(db);
+  await seedOwner(db);
   const app = express();
   const server = http.createServer(app);
   const rt = createRealtime(server, db);
@@ -48,6 +52,9 @@ export async function createApp({ db = makeDb(), sendSms = defaultSendSms } = {}
   app.use('/reseller', auth, resellerRoutes(db));
   app.use('/store', auth, storeRoutes(db, rt));
   app.use('/offers', auth, offerRoutes(db));
+  app.use('/panel/api', panelRoutes(db, rt));
+  app.get('/', (_req, res) => res.redirect('/panel/'));
+  app.use('/panel', express.static(path.join(path.dirname(fileURLToPath(import.meta.url)), 'panel')));
 
   app.use((_req, _res, next) => next(new HttpError(404, 'Not found')));
   // eslint-disable-next-line no-unused-vars

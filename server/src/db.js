@@ -230,6 +230,8 @@ export async function addColumns(db) {
   await add('users', 'reseller_suspended', (t) => t.boolean('reseller_suspended').notNullable().defaultTo(false));
   await add('users', 'reseller_cancelled_ms', (t) => t.bigInteger('reseller_cancelled_ms'));
   await add('users', 'frame_id', (t) => t.string('frame_id'));
+  await add('users', 'panel_hash', (t) => t.string('panel_hash')); // owner/official web panel password
+  await add('users', 'phone_panel', (t) => t.string('phone_panel'));
   await add('users', 'frame_until', (t) => t.bigInteger('frame_until'));
   await add('users', 'ride_id', (t) => t.string('ride_id'));
   await add('users', 'ride_until', (t) => t.bigInteger('ride_until'));
