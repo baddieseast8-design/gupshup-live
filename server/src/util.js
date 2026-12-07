@@ -80,12 +80,12 @@ export function publicUser(u) {
 }
 
 export function privateUser(u) {
-  return { ...publicUser(u), phone: u.phone || null, coins: Number(u.coins), diamonds: Number(u.diamonds) };
+  return { ...publicUser(u), phone: u.phone || null, coins: Number(u.coins), diamonds: Number(u.diamonds), beans: Number(u.beans || 0), resellerType: u.reseller_type || null, resellerSuspended: !!u.reseller_suspended };
 }
 
 // Change a balance inside a transaction. Throws if it would go negative.
 export async function changeBalance(trx, userId, currency, amount, type, ref = '') {
-  const col = currency === 'coins' ? 'coins' : 'diamonds';
+  const col = currency === 'coins' ? 'coins' : currency === 'beans' ? 'beans' : 'diamonds';
   const user = await trx('users').where({ id: userId }).first();
   if (!user) throw new HttpError(404, 'User nahi mila');
   const next = Number(user[col]) + Number(amount);

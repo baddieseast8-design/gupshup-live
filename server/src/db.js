@@ -217,6 +217,58 @@ export async function migrate(db) {
       t.bigInteger('end_ms');
     });
   }
+  await addColumns(db);
+}
+
+export async function addColumns(db) {
+  const add = async (table, col, fn) => {
+    if (!(await db.schema.hasColumn(table, col))) await db.schema.alterTable(table, (t) => fn(t));
+  };
+  await add('users', 'beans', (t) => t.bigInteger('beans').notNullable().defaultTo(0));
+  await add('users', 'reseller_type', (t) => t.string('reseller_type')); // private | public | null
+  await add('users', 'reseller_bond_usd', (t) => t.decimal('reseller_bond_usd', 12, 2).notNullable().defaultTo(0));
+  await add('users', 'reseller_suspended', (t) => t.boolean('reseller_suspended').notNullable().defaultTo(false));
+  await add('users', 'reseller_cancelled_ms', (t) => t.bigInteger('reseller_cancelled_ms'));
+  if (!(await db.schema.hasTable('settlements'))) {
+    await db.schema.createTable('settlements', (t) => {
+      t.increments('id');
+      t.string('period_type').notNullable(); // week | month
+      t.string('period_key').notNullable();
+      t.integer('user_id').notNullable().references('users.id');
+      t.string('kind').notNullable(); // host | agency | bd | superadmin | recruit
+      t.decimal('usd', 12, 2).notNullable().defaultTo(0);
+      t.bigInteger('coins').notNullable().defaultTo(0);
+      t.bigInteger('beans').notNullable().defaultTo(0);
+      t.text('details').notNullable().defaultTo('{}');
+      t.string('status').notNullable().defaultTo('pending'); // pending | paid
+      t.bigInteger('created_ms').notNullable();
+      t.unique(['period_type', 'period_key', 'user_id', 'kind']);
+    });
+  }
+  if (!(await db.schema.hasTable('reseller_sales'))) {
+    await db.schema.createTable('reseller_sales', (t) => {
+      t.increments('id');
+      t.integer('reseller_id').notNullable().references('users.id');
+      t.integer('buyer_id').notNullable().references('users.id');
+      t.decimal('usd', 12, 2).notNullable();
+      t.bigInteger('coins').notNullable();
+      t.integer('rate').notNullable();
+      t.bigInteger('fine').notNullable().defaultTo(0);
+      t.bigInteger('created_ms').notNullable();
+    });
+  }
+  if (!(await db.schema.hasTable('reseller_recharges'))) {
+    await db.schema.createTable('reseller_recharges', (t) => {
+      t.increments('id');
+      t.integer('reseller_id').notNullable().references('users.id');
+      t.decimal('usd', 12, 2).notNullable();
+      t.bigInteger('coins').notNullable();
+      t.bigInteger('beans').notNullable();
+      t.string('tx_ref').notNullable().unique();
+      t.integer('by_id').notNullable().references('users.id');
+      t.bigInteger('created_ms').notNullable();
+    });
+  }
 }
 
 export async function ensureSeats(db, roomId) {
