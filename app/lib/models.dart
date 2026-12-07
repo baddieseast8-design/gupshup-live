@@ -14,6 +14,9 @@ class AppUser {
   final bool queen;
   final int coins;
   final int diamonds;
+  final int beans;
+  final String? resellerType;
+  final bool resellerSuspended;
 
   AppUser({
     required this.id,
@@ -29,6 +32,9 @@ class AppUser {
     this.queen = false,
     this.coins = 0,
     this.diamonds = 0,
+    this.beans = 0,
+    this.resellerType,
+    this.resellerSuspended = false,
   });
 
   factory AppUser.fromJson(Map<String, dynamic> j) => AppUser(
@@ -45,8 +51,12 @@ class AppUser {
         queen: j['queen'] == true,
         coins: _i(j['coins']),
         diamonds: _i(j['diamonds']),
+        beans: _i(j['beans']),
+        resellerType: j['resellerType'] as String?,
+        resellerSuspended: j['resellerSuspended'] == true,
       );
 
+  bool get isReseller => resellerType != null;
   bool get isStaff => role == 'superadmin' || role == 'bd' || role == 'agency';
   String get initial => name.isEmpty ? '?' : String.fromCharCode(name.runes.first).toUpperCase();
 }
