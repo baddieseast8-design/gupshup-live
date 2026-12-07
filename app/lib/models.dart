@@ -17,6 +17,8 @@ class AppUser {
   final int beans;
   final String? resellerType;
   final bool resellerSuspended;
+  final String? frame;
+  final String? ride;
 
   AppUser({
     required this.id,
@@ -35,6 +37,8 @@ class AppUser {
     this.beans = 0,
     this.resellerType,
     this.resellerSuspended = false,
+    this.frame,
+    this.ride,
   });
 
   factory AppUser.fromJson(Map<String, dynamic> j) => AppUser(
@@ -54,6 +58,8 @@ class AppUser {
         beans: _i(j['beans']),
         resellerType: j['resellerType'] as String?,
         resellerSuspended: j['resellerSuspended'] == true,
+        frame: j['frame'] as String?,
+        ride: j['ride'] as String?,
       );
 
   bool get isReseller => resellerType != null;

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'state/billing.dart';
 import 'state/room_controller.dart';
 import 'state/session.dart';
 import 'theme.dart';
@@ -9,6 +10,7 @@ import 'screens/shell.dart';
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   final session = Session()..restore();
+  Billing.instance.start(session);
   runApp(MultiProvider(
     providers: [
       ChangeNotifierProvider.value(value: session),
@@ -25,6 +27,7 @@ class GupshupApp extends StatelessWidget {
     return MaterialApp(
       title: 'Gupshup Live',
       debugShowCheckedModeBanner: false,
+      scaffoldMessengerKey: Billing.instance.messenger,
       theme: buildTheme(),
       home: Consumer<Session>(
         builder: (_, s, __) {
