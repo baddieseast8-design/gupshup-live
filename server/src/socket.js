@@ -1,6 +1,7 @@
 import { Server } from 'socket.io';
 import { verifyToken, publicUser } from './util.js';
 import { loadSeats } from './routes/rooms.js';
+import { stickerFor } from './routes/store.js';
 
 export function createRealtime(httpServer, db) {
   const io = new Server(httpServer, { cors: { origin: '*' } });
@@ -130,6 +131,18 @@ export function createRealtime(httpServer, db) {
       const room = await db('rooms').where({ id: roomId }).first();
       if (!room || !room.emojis_on) return ack({ ok: false, error: 'Emojis band hain' });
       rt.emitRoom(roomId, 'emoji', { userId: uid, emoji: String(emoji || '').slice(0, 16) });
+      ack({ ok: true });
+    });
+
+    socket.on('room:sticker', async ({ roomId, pack, index } = {}, ack = () => {}) => {
+      roomId = Number(roomId);
+      if (!socket.data.rooms.has(roomId)) return ack({ ok: false });
+      if (Date.now() - (socket.data.lastSticker || 0) < 1500) return ack({ ok: false, error: 'Thora ahista' });
+      const user = await db('users').where({ id: uid }).first();
+      const st = stickerFor(user, String(pack || ''), index);
+      if (!st) return ack({ ok: false, error: 'Ye sticker aap ke SVIP level par nahi' });
+      socket.data.lastSticker = Date.now();
+      rt.emitRoom(roomId, 'sticker', { user: publicUser(user), ...st });
       ack({ ok: true });
     });
 

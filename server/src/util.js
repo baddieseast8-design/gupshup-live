@@ -1,5 +1,5 @@
 import jwt from 'jsonwebtoken';
-import { env, levelFromExp } from './config.js';
+import { env, levelFromExp, SVIP_RIDES, QUEEN_RIDE } from './config.js';
 
 export class HttpError extends Error {
   constructor(status, message) {
@@ -59,6 +59,16 @@ export function isActive(until) {
   return new Date(until).getTime() > Date.now();
 }
 
+/** Equipped frame and entry ride; falls back to the free SVIP / Queen ride. */
+export function decor(u, svipActive = isActive(u.svip_until)) {
+  const now = Date.now();
+  const frame = u.frame_id && Number(u.frame_until || 0) > now ? u.frame_id : null;
+  let ride = u.ride_id && Number(u.ride_until || 0) > now ? u.ride_id : null;
+  if (!ride && svipActive) ride = SVIP_RIDES[u.svip_level] || null;
+  if (!ride && isActive(u.queen_until)) ride = QUEEN_RIDE;
+  return { frame, ride };
+}
+
 export function publicUser(u) {
   if (!u) return null;
   const svipActive = isActive(u.svip_until);
@@ -76,6 +86,7 @@ export function publicUser(u) {
     svipLevel: svipActive ? u.svip_level : 0,
     svipUntil: svipActive ? new Date(u.svip_until).toISOString() : null,
     queen: isActive(u.queen_until),
+    ...decor(u, svipActive),
   };
 }
 

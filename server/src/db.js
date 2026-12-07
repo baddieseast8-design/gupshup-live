@@ -229,6 +229,26 @@ export async function addColumns(db) {
   await add('users', 'reseller_bond_usd', (t) => t.decimal('reseller_bond_usd', 12, 2).notNullable().defaultTo(0));
   await add('users', 'reseller_suspended', (t) => t.boolean('reseller_suspended').notNullable().defaultTo(false));
   await add('users', 'reseller_cancelled_ms', (t) => t.bigInteger('reseller_cancelled_ms'));
+  await add('users', 'frame_id', (t) => t.string('frame_id'));
+  await add('users', 'frame_until', (t) => t.bigInteger('frame_until'));
+  await add('users', 'ride_id', (t) => t.string('ride_id'));
+  await add('users', 'ride_until', (t) => t.bigInteger('ride_until'));
+  if (!(await db.schema.hasTable('offers'))) {
+    await db.schema.createTable('offers', (t) => {
+      t.increments('id');
+      t.string('title').notNullable();
+      t.string('subtitle').notNullable().defaultTo('');
+      t.string('badge').notNullable().defaultTo('');
+      t.string('colors').notNullable().defaultTo('#6D3FE0,#E5487D');
+      t.string('action').notNullable().defaultTo('none'); // recharge | bundle | store | svip | none
+      t.string('target').notNullable().defaultTo('');
+      t.integer('sort').notNullable().defaultTo(0);
+      t.boolean('active').notNullable().defaultTo(true);
+    });
+    const { DEFAULT_OFFERS } = await import('./config.js');
+    await db('offers').insert(DEFAULT_OFFERS);
+  }
+  await add('purchases', 'kind', (t) => t.string('kind').notNullable().defaultTo('coins'));
   if (!(await db.schema.hasTable('settlements'))) {
     await db.schema.createTable('settlements', (t) => {
       t.increments('id');

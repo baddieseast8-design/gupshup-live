@@ -63,3 +63,72 @@ export function levelFromExp(exp) {
 export function expForLevel(level) {
   return level * level * 1000;
 }
+
+// ---------------------------------------------------------------------------
+// Decorations. Prices are for 7 days; 15 and 30 days cost pro rata.
+// The app draws each item from its id; colours here are for previews only.
+export const STORE_DAYS = [7, 15, 30];
+export const FRAMES = [
+  { id: 'rose_vine', name: 'Gulab bel', price: 30000 },
+  { id: 'firozi_wave', name: 'Firozi lehar', price: 30000 },
+  { id: 'neon_pulse', name: 'Neon dhadkan', price: 60000 },
+  { id: 'zari_crown', name: 'Zari taj', price: 90000 },
+  { id: 'star_orbit', name: 'Sitaron ka chakkar', price: 140000 },
+  { id: 'peacock', name: 'Shahi mor', price: 260000 },
+  { id: 'phoenix', name: 'Qaqnus ke par', price: 400000 },
+  { id: 'galaxy', name: 'Kehkashan', price: 650000 },
+];
+export const RIDES = [
+  { id: 'rickshaw', name: 'Rangeela rickshaw', price: 40000 },
+  { id: 'bike', name: 'Sports bike', price: 70000 },
+  { id: 'truck_art', name: 'Truck art', price: 150000 },
+  { id: 'sports_car', name: 'Lal sports car', price: 220000 },
+  { id: 'royal_horse', name: 'Shahi ghora', price: 380000 },
+  { id: 'magic_carpet', name: 'Uran khatola', price: 520000 },
+  { id: 'dragon', name: 'Azdaha', price: 900000 },
+  { id: 'jet', name: 'Private jet', price: 1300000 },
+];
+// Ride every SVIP level gets for free (index = level)
+export const SVIP_RIDES = [null, 'rickshaw', 'rickshaw', 'bike', 'truck_art', 'sports_car', 'royal_horse', 'magic_carpet', 'dragon'];
+export const QUEEN_RIDE = 'royal_horse';
+
+export const STICKER_PACKS = [
+  { id: 'mehfil', name: 'Mehfil', minSvip: 0, items: ['😂', '😍', '🥳', '😎', '😭', '😡', '👏', '🙏', '❤️', '🔥', '💯', '🤣', '😴', '🤔', '👋', '🎉'] },
+  { id: 'pyar', name: 'Pyar', minSvip: 2, items: ['💖', '💘', '🌹', '💋', '🥰', '💐', '🫶', '💞'] },
+  { id: 'shahi', name: 'Shahi', minSvip: 5, items: ['👑', '💎', '🦁', '🐯', '🦅', '🏆', '💰', '🚀'] },
+];
+
+// Privileges unlocked by SVIP level. All of these are enforced by the app or server.
+export const SVIP_PRIVILEGES = [
+  { key: 'badge', name: 'SVIP badge', from: 1 },
+  { key: 'frame', name: 'SVIP frame', from: 1 },
+  { key: 'entry_ride', name: 'Muft entry sawari', from: 1 },
+  { key: 'color_name', name: 'Rangeen naam', from: 2 },
+  { key: 'love_stickers', name: 'Pyar stickers', from: 2 },
+  { key: 'chat_bubble', name: 'Chat bubble', from: 3 },
+  { key: 'mic_wave', name: 'Rangeen mic lehar', from: 3 },
+  { key: 'big_entry', name: 'Bara entry banner', from: 4 },
+  { key: 'royal_stickers', name: 'Shahi stickers', from: 5 },
+  { key: 'anti_kick', name: 'Kick se hifazat', from: 5 },
+  { key: 'store_discount', name: 'Dukaan par 10% chhoot', from: 6 },
+  { key: 'store_discount_20', name: 'Dukaan par 20% chhoot', from: 8 },
+];
+export const svipDiscount = (level) => (level >= 8 ? 0.2 : level >= 6 ? 0.1 : 0);
+
+// ---------------------------------------------------------------------------
+// Bundles sold through Google Play (create the same productIds in Play Console
+// as consumable in-app products). `worth` is the gold value shown crossed out.
+export const BUNDLES = [
+  { productId: 'bundle_starter', title: 'Starter bundle', tag: 'Sirf ek dafa', worth: 120000, coins: 30000, items: [{ kind: 'frame', id: 'rose_vine', days: 7 }, { kind: 'ride', id: 'rickshaw', days: 7 }], svip: null, oncePerUser: true },
+  { productId: 'bundle_royal_week', title: 'Shahi hafta', tag: 'Sab se zyada bikne wala', worth: 900000, coins: 150000, items: [{ kind: 'frame', id: 'zari_crown', days: 7 }, { kind: 'ride', id: 'sports_car', days: 7 }], svip: { level: 3, days: 7 } },
+  { productId: 'bundle_mor_mehfil', title: 'Mor mehfil', tag: '-45%', worth: 2200000, coins: 400000, items: [{ kind: 'frame', id: 'peacock', days: 15 }, { kind: 'ride', id: 'royal_horse', days: 15 }], svip: { level: 5, days: 15 } },
+  { productId: 'bundle_azdaha', title: 'Azdaha pack', tag: 'Best value', worth: 6000000, coins: 1200000, items: [{ kind: 'frame', id: 'galaxy', days: 30 }, { kind: 'ride', id: 'dragon', days: 30 }], svip: { level: 7, days: 30 } },
+];
+
+// Default home slider; the owner panel can replace these (stored in `offers`).
+export const DEFAULT_OFFERS = [
+  { title: 'Pehli recharge par double gold', subtitle: 'Sirf naye users ke liye', badge: 'x2', colors: '#E5487D,#F2B544', action: 'recharge', target: '', sort: 1 },
+  { title: 'Shahi hafta bundle', subtitle: 'SVIP3 + Zari taj + sports car', badge: '-40%', colors: '#6D3FE0,#27C2B0', action: 'bundle', target: 'bundle_royal_week', sort: 2 },
+  { title: 'Naye frames aa gaye', subtitle: 'Kehkashan aur Qaqnus ke par', badge: 'Naya', colors: '#1E9E8F,#3B5BDB', action: 'store', target: 'frame', sort: 3 },
+  { title: 'SVIP le kar muft sawari', subtitle: 'SVIP8 par Azdaha entry', badge: 'SVIP', colors: '#8E1C2E,#F2B544', action: 'svip', target: '', sort: 4 },
+];

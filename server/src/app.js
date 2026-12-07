@@ -14,6 +14,8 @@ import { messageRoutes, rankingRoutes } from './routes/social.js';
 import adminRoutes from './routes/admin.js';
 import earningsRoutes from './routes/earnings.js';
 import resellerRoutes from './routes/reseller.js';
+import storeRoutes from './routes/store.js';
+import offerRoutes from './routes/offers.js';
 
 async function defaultSendSms(phone, text) {
   // Wire a real SMS provider here (Twilio, Jazz/Zong bulk SMS, etc.).
@@ -44,6 +46,8 @@ export async function createApp({ db = makeDb(), sendSms = defaultSendSms } = {}
   app.use('/admin', auth, adminRoutes(db, rt));
   app.use('/earnings', auth, earningsRoutes(db));
   app.use('/reseller', auth, resellerRoutes(db));
+  app.use('/store', auth, storeRoutes(db, rt));
+  app.use('/offers', auth, offerRoutes(db));
 
   app.use((_req, _res, next) => next(new HttpError(404, 'Not found')));
   // eslint-disable-next-line no-unused-vars
