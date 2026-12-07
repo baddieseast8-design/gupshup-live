@@ -57,7 +57,7 @@ class UserBadges extends StatelessWidget {
   final AppUser user;
   @override
   Widget build(BuildContext context) {
-    final roleLabel = {'superadmin': 'SuperAdmin', 'bd': 'BD', 'agency': 'Agency', 'host': 'Host', 'reseller': 'Reseller'}[user.role];
+    final roleLabel = {'owner': 'Owner', 'official': 'Official', 'superadmin': 'SuperAdmin', 'manager': 'Manager', 'bd': 'BD', 'agency': 'Agency', 'host': 'Host', 'reseller': 'Reseller'}[user.role];
     return Wrap(spacing: 4, runSpacing: 4, children: [
       if (user.svipLevel > 0) Pill('SVIP${user.svipLevel}', color: const Color(0xFFB91C1C), fg: const Color(0xFFFFE58A)),
       if (user.queen) const Pill('Queen', color: Color(0xFF9F1239), fg: Color(0xFFFDE68A)),
