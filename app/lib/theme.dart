@@ -53,7 +53,7 @@ ThemeData buildTheme() {
     ),
     pageTransitionsTheme: const PageTransitionsTheme(builders: {
       TargetPlatform.android: FadeForwardsPageTransitionsBuilder(),
-      TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+      TargetPlatform.iOS: FadeForwardsPageTransitionsBuilder(),
     }),
     snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating, backgroundColor: AppColors.raised, contentTextStyle: TextStyle(color: AppColors.ivory)),
     chipTheme: base.chipTheme.copyWith(backgroundColor: AppColors.surface, selectedColor: AppColors.raised, side: const BorderSide(color: Color(0xFF3A2F70)), shape: const StadiumBorder()),
