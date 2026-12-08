@@ -36,7 +36,8 @@ void _android() {
 }
 
 // Some plugins (agora_rtc_engine) still compile against an old Android SDK,
-// while their androidx dependencies need SDK 34+. Raise it for every plugin.
+// while their androidx dependencies (activity 1.13 via image_picker) need SDK 36.
+// Raise it for every plugin and for the app module.
 void _gradle() {
   const marker = '// gupshup: plugin compileSdk';
   final kts = File('android/build.gradle.kts');
@@ -51,7 +52,7 @@ subprojects {
     afterEvaluate {
         if (plugins.hasPlugin("com.android.library")) {
             extensions.configure<com.android.build.gradle.LibraryExtension>("android") {
-                compileSdk = 35
+                compileSdk = 36
             }
         }
     }
@@ -60,6 +61,7 @@ subprojects {
 ''';
     kts.writeAsStringSync(block + s);
     stdout.writeln('build.gradle.kts update ho gaya.');
+    _appCompileSdk();
   } else if (groovy.existsSync()) {
     final s = groovy.readAsStringSync();
     if (s.contains(marker)) return;
@@ -69,7 +71,7 @@ subprojects {
     tasks.matching { it.name.startsWith("lintVital") }.configureEach { enabled = false }
     afterEvaluate { p ->
         if (p.plugins.hasPlugin("com.android.library")) {
-            p.android { compileSdkVersion 35 }
+            p.android { compileSdkVersion 36 }
         }
     }
 }
@@ -77,6 +79,21 @@ subprojects {
 ''';
     groovy.writeAsStringSync(block + s);
     stdout.writeln('build.gradle update ho gaya.');
+    _appCompileSdk();
+  }
+}
+
+void _appCompileSdk() {
+  for (final f in [File('android/app/build.gradle.kts'), File('android/app/build.gradle')]) {
+    if (!f.existsSync()) continue;
+    final s = f.readAsStringSync();
+    final out = s
+        .replaceAll(RegExp(r'compileSdk\s*=\s*flutter\.compileSdkVersion'), 'compileSdk = 36')
+        .replaceAll(RegExp(r'compileSdkVersion\s+flutter\.compileSdkVersion'), 'compileSdkVersion 36');
+    if (out != s) {
+      f.writeAsStringSync(out);
+      stdout.writeln('${f.path}: compileSdk 36.');
+    }
   }
 }
 
