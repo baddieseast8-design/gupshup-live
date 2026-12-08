@@ -7,6 +7,7 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/fx.dart';
 import 'offers.dart';
+import 'tasks_screen.dart';
 import 'shell.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -132,6 +133,11 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ),
                   const Spacer(),
+                  IconButton(
+                    tooltip: 'Rozana inaam',
+                    icon: const Icon(Icons.redeem, size: 26, color: AppColors.zari),
+                    onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TasksScreen())),
+                  ),
                   IconButton(tooltip: 'Search', icon: const Icon(Icons.search, size: 28), onPressed: () => showSearch(context: context, delegate: _RoomSearch(context.read<Session>()))),
                 ]),
                 SizedBox(

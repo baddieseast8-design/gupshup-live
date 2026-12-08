@@ -9,6 +9,7 @@ import '../widgets/fx.dart';
 import '../widgets/gift_fx.dart';
 import 'gift_sheet.dart';
 import 'sticker_sheet.dart';
+import '../widgets/pk.dart';
 import '../widgets/decor.dart';
 import 'room_settings_screen.dart';
 
@@ -131,6 +132,7 @@ class _RoomScreenState extends State<RoomScreen> {
                 Pill('${c.online} online', color: Colors.white12, fontSize: 13),
               ]),
             ),
+            if (c.pkRunning) PkBar(pk: c.pk!),
             // seats
             Padding(
               padding: const EdgeInsets.fromLTRB(8, 12, 8, 6),
@@ -140,7 +142,13 @@ class _RoomScreenState extends State<RoomScreen> {
                 physics: const NeverScrollableScrollPhysics(),
                 mainAxisSpacing: 6,
                 childAspectRatio: 0.66,
-                children: [for (final s in c.seats) _SeatView(seat: s, speaking: s.user != null && c.speaking.contains(s.user!.id), sticker: s.user == null ? null : c.stickers[s.user!.id], onTap: () => _seatMenu(context, c, s, me))],
+                children: [
+                  for (final s in c.seats)
+                    _teamRing(
+                      c.pkRunning ? RoomController.teamOfSeat(s.no) : null,
+                      _SeatView(seat: s, speaking: s.user != null && c.speaking.contains(s.user!.id), sticker: s.user == null ? null : c.stickers[s.user!.id], onTap: () => _seatMenu(context, c, s, me)),
+                    ),
+                ],
               ),
             ),
             // chat lines
@@ -201,6 +209,13 @@ class _RoomScreenState extends State<RoomScreen> {
                   ),
                 if (c.isAdmin)
                   _RoundBtn(
+                    icon: Icons.sports_kabaddi,
+                    color: c.pkRunning ? const Color(0xFFDC2626) : const Color(0xFF7C3AED),
+                    tooltip: 'PK battle',
+                    onTap: () => _pkMenu(context, c),
+                  ),
+                if (c.isAdmin)
+                  _RoundBtn(
                     icon: Icons.grid_view_rounded,
                     color: Colors.white12,
                     tooltip: 'Room settings',
@@ -210,6 +225,7 @@ class _RoomScreenState extends State<RoomScreen> {
             ),
           ]),
           Positioned.fill(child: RoomFxLayer(controller: c)),
+          if (c.pkResult != null) Positioned.fill(child: PkResultOverlay(result: c.pkResult!)),
           if (c.victory != null || c.giftBanner != null)
             Positioned(
               top: 110,
@@ -229,6 +245,66 @@ class _RoomScreenState extends State<RoomScreen> {
             ),
         ]),
       ),
+      ),
+    );
+  }
+
+  /// Red or blue glow around a seat while a PK is running.
+  Widget _teamRing(String? team, Widget seat) {
+    if (team == null) return seat;
+    final color = team == 'red' ? const Color(0xFFEF4444) : const Color(0xFF3B82F6);
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(14),
+        gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [color.withAlpha(70), Colors.transparent]),
+        border: Border.all(color: color.withAlpha(150)),
+      ),
+      child: seat,
+    );
+  }
+
+  void _pkMenu(BuildContext context, RoomController c) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: AppColors.surface,
+      builder: (sheet) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text('PK battle', style: display(22)),
+            const SizedBox(height: 6),
+            const Text('Seat 1 se 7 Laal team, seat 8 se 14 Neela team. Jis team ke players ko zyada gifts milen, woh jeet jati hai.', style: TextStyle(color: AppColors.muted)),
+            const SizedBox(height: 16),
+            if (c.pkRunning)
+              FilledButton.icon(
+                style: FilledButton.styleFrom(backgroundColor: const Color(0xFFDC2626)),
+                onPressed: () async {
+                  Navigator.pop(sheet);
+                  final e = await c.stopPk();
+                  if (e != null && context.mounted) toast(context, e);
+                },
+                icon: const Icon(Icons.stop_circle),
+                label: const Text('PK abhi khatam karein'),
+              )
+            else
+              Row(children: [
+                for (final m in const [3, 5, 10])
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: FilledButton(
+                        onPressed: () async {
+                          Navigator.pop(sheet);
+                          final e = await c.startPk(m);
+                          if (e != null && context.mounted) toast(context, e);
+                        },
+                        child: Text('$m min'),
+                      ),
+                    ),
+                  ),
+              ]),
+          ]),
+        ),
       ),
     );
   }

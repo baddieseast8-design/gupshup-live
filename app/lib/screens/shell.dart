@@ -9,6 +9,7 @@ import 'explore_screen.dart';
 import 'home_screen.dart';
 import 'me_screen.dart';
 import 'messages_screen.dart';
+import 'moments_screen.dart';
 import 'room_screen.dart';
 
 class Shell extends StatefulWidget {
@@ -24,7 +25,7 @@ class _ShellState extends State<Shell> {
   Widget build(BuildContext context) {
     final s = context.watch<Session>();
     final room = context.watch<RoomController>();
-    final pages = [const HomeScreen(), const ExploreScreen(), const MessagesScreen(), const MeScreen()];
+    final pages = [const HomeScreen(), const ExploreScreen(), const MomentsScreen(), const MessagesScreen(), const MeScreen()];
     return Scaffold(
       body: Stack(children: [
         IndexedStack(index: _tab, children: pages),
@@ -60,6 +61,7 @@ class _ShellState extends State<Shell> {
         destinations: [
           const NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Home'),
           const NavigationDestination(icon: Icon(Icons.explore_outlined), selectedIcon: Icon(Icons.explore), label: 'Explore'),
+          const NavigationDestination(icon: Icon(Icons.camera_outlined), selectedIcon: Icon(Icons.camera), label: 'Moments'),
           NavigationDestination(
             icon: Badge(isLabelVisible: s.unread > 0, label: Text('${s.unread}'), child: const Icon(Icons.chat_bubble_outline)),
             selectedIcon: const Icon(Icons.chat_bubble),

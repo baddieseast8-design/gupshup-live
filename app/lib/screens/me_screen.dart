@@ -2,6 +2,9 @@ import 'earnings_screen.dart';
 import '../state/billing.dart';
 import 'store_screen.dart';
 import 'offers.dart';
+import 'tasks_screen.dart';
+import 'family_screen.dart';
+import 'moments_screen.dart';
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -90,6 +93,9 @@ class MeScreen extends StatelessWidget {
               Container(
                 decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(20)),
                 child: Column(children: [
+                  _item(context, Icons.redeem, 'Rozana inaam: check-in aur tasks', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TasksScreen()))),
+                  _item(context, Icons.shield, 'Family', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const FamilyScreen()))),
+                  _item(context, Icons.photo_library, 'Mere moments', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => MomentsScreen(sid: me.sid, title: 'Mere moments')))),
                   _item(context, Icons.local_offer, 'Bundles aur offers', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BundlesScreen()))),
                   _item(context, Icons.storefront, 'Dukaan: frames aur sawariyan', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StoreScreen()))),
                   _item(context, Icons.account_balance_wallet, 'Kamai center', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const EarningsScreen()))),
