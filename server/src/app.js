@@ -16,6 +16,10 @@ import earningsRoutes from './routes/earnings.js';
 import resellerRoutes from './routes/reseller.js';
 import storeRoutes from './routes/store.js';
 import offerRoutes from './routes/offers.js';
+import taskRoutes from './routes/tasks.js';
+import momentRoutes, { momentImageRoute } from './routes/moments.js';
+import familyRoutes from './routes/family.js';
+import pkRoutes, { makePk } from './routes/pk.js';
 import panelRoutes, { seedOwner } from './routes/panel.js';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -31,10 +35,11 @@ export async function createApp({ db = makeDb(), sendSms = defaultSendSms } = {}
   const app = express();
   const server = http.createServer(app);
   const rt = createRealtime(server, db);
+  rt.pk = makePk(rt);
 
   app.use(helmet());
   app.use(cors());
-  app.use(express.json({ limit: '100kb' }));
+  app.use(express.json({ limit: '1mb' }));
 
   app.get('/health', (_req, res) => res.json({ ok: true }));
   app.use('/auth', authRoutes(db, { sendSms }));
@@ -42,6 +47,7 @@ export async function createApp({ db = makeDb(), sendSms = defaultSendSms } = {}
   const auth = authRequired(db);
   app.use('/users', auth, userRoutes(db));
   app.use('/rooms', auth, roomRoutes(db, rt));
+  app.use('/rooms', auth, pkRoutes(db, rt));
   app.use('/gifts', auth, giftRoutes(db, rt));
   app.use('/wallet', auth, walletRoutes(db));
   app.use('/svip', auth, svipRoutes(db, rt));
@@ -52,6 +58,10 @@ export async function createApp({ db = makeDb(), sendSms = defaultSendSms } = {}
   app.use('/reseller', auth, resellerRoutes(db));
   app.use('/store', auth, storeRoutes(db, rt));
   app.use('/offers', auth, offerRoutes(db));
+  app.use('/tasks', auth, taskRoutes(db));
+  app.use('/moments', momentImageRoute(db));
+  app.use('/moments', auth, momentRoutes(db, rt));
+  app.use('/families', auth, familyRoutes(db, rt));
   app.use('/panel/api', panelRoutes(db, rt));
   app.get('/', (_req, res) => res.redirect('/panel/'));
   app.use('/panel', express.static(path.join(path.dirname(fileURLToPath(import.meta.url)), 'panel')));

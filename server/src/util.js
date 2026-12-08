@@ -87,6 +87,7 @@ export function publicUser(u) {
     svipUntil: svipActive ? new Date(u.svip_until).toISOString() : null,
     queen: isActive(u.queen_until),
     ...decor(u, svipActive),
+    family: u.family_id ? { badge: u.family_badge || '', role: u.family_role || 'member' } : null,
   };
 }
 

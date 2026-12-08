@@ -241,6 +241,59 @@ export async function addColumns(db) {
   await add('users', 'frame_until', (t) => t.bigInteger('frame_until'));
   await add('users', 'ride_id', (t) => t.string('ride_id'));
   await add('users', 'ride_until', (t) => t.bigInteger('ride_until'));
+  const mk = async (name, fn) => {
+    if (!(await db.schema.hasTable(name))) await db.schema.createTable(name, fn);
+  };
+  // daily check-in and tasks
+  await mk('checkins', (t) => {
+    t.integer('user_id').notNullable();
+    t.string('day', 10).notNullable();
+    t.integer('streak').notNullable();
+    t.bigInteger('coins').notNullable().defaultTo(0);
+    t.primary(['user_id', 'day']);
+  });
+  await mk('task_claims', (t) => {
+    t.integer('user_id').notNullable();
+    t.string('day', 10).notNullable();
+    t.string('task_id', 30).notNullable();
+    t.primary(['user_id', 'day', 'task_id']);
+  });
+  // moments
+  await mk('moments', (t) => {
+    t.increments('id');
+    t.integer('user_id').notNullable().index();
+    t.text('text').notNullable().defaultTo('');
+    t.text('image'); // data URL (jpeg), served through /moments/:id/image
+    t.integer('likes').notNullable().defaultTo(0);
+    t.integer('comments').notNullable().defaultTo(0);
+    t.bigInteger('created_ms').notNullable().index();
+  });
+  await mk('moment_likes', (t) => {
+    t.integer('moment_id').notNullable();
+    t.integer('user_id').notNullable();
+    t.primary(['moment_id', 'user_id']);
+  });
+  await mk('moment_comments', (t) => {
+    t.increments('id');
+    t.integer('moment_id').notNullable().index();
+    t.integer('user_id').notNullable();
+    t.string('text', 300).notNullable();
+    t.bigInteger('created_ms').notNullable();
+  });
+  // families
+  await mk('families', (t) => {
+    t.increments('id');
+    t.bigInteger('fid').unique().notNullable();
+    t.string('name', 24).unique().notNullable();
+    t.string('badge', 6).notNullable();
+    t.string('slogan', 80).notNullable().defaultTo('');
+    t.integer('owner_id').notNullable();
+    t.bigInteger('created_ms').notNullable();
+  });
+  await add('users', 'family_id', (t) => t.integer('family_id'));
+  await add('users', 'family_role', (t) => t.string('family_role'));
+  await add('users', 'family_badge', (t) => t.string('family_badge'));
+
   if (!(await db.schema.hasTable('offers'))) {
     await db.schema.createTable('offers', (t) => {
       t.increments('id');
