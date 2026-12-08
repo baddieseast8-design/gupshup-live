@@ -55,6 +55,16 @@ class RoomController extends ChangeNotifier {
   final List<void Function()> _unsubs = [];
   Timer? _bannerTimer;
 
+  /// PK battle state from the server (running, endsMs, red, blue, winner, topRed, topBlue)
+  Map<String, dynamic>? pk;
+  /// last finished PK, shown as a result banner for a few seconds
+  Map<String, dynamic>? pkResult;
+  Timer? _pkResultTimer;
+  bool get pkRunning => pk != null && pk!['running'] == true;
+
+  /// seats 1-7 play for red, 8-14 for blue; seat 0 (host) is neutral
+  static String? teamOfSeat(int no) => no >= 1 && no <= 7 ? 'red' : no >= 8 && no <= 14 ? 'blue' : null;
+
   bool get isAdmin => meFlags['isAdmin'] == true;
   bool get isOwner => meFlags['isOwner'] == true;
   Seat? get mySeat {
@@ -81,6 +91,10 @@ class RoomController extends ChangeNotifier {
       await _loadInfo();
       await _enter(password);
       _listen();
+      try {
+        final p = await session.api.get('/rooms/$rid/pk');
+        pk = p['pk'] == null ? null : Map<String, dynamic>.from(p['pk'] as Map);
+      } catch (_) {}
       _add(RoomLine('system', 'Sab ka swagat hai! Izzat se baat karein. Gandi baatein, tashaddud aur scam mana hai.'));
       final ann = (room['announcement'] ?? '') as String;
       if (ann.isNotEmpty) _add(RoomLine('announcement', ann));
@@ -158,6 +172,22 @@ class RoomController extends ChangeNotifier {
             stickers.remove(u.id);
             notifyListeners();
           }
+        });
+        notifyListeners();
+      }),
+      rt.on('pk:update', (d) {
+        pk = Map<String, dynamic>.from(d as Map);
+        notifyListeners();
+      }),
+      rt.on('pk:end', (d) {
+        pk = Map<String, dynamic>.from(d as Map);
+        pkResult = pk;
+        final w = pk!['winner'];
+        _add(RoomLine('system', w == 'draw' ? 'PK barabar raha!' : 'PK khatam: ${w == 'red' ? 'Laal' : 'Neela'} team jeet gayi!'));
+        _pkResultTimer?.cancel();
+        _pkResultTimer = Timer(const Duration(seconds: 8), () {
+          pkResult = null;
+          notifyListeners();
         });
         notifyListeners();
       }),
@@ -305,6 +335,27 @@ class RoomController extends ChangeNotifier {
     return res['ok'] == true ? null : (res['error'] as String? ?? 'Message nahi gaya');
   }
 
+  Future<String?> startPk(int minutes) async {
+    try {
+      final r = await session.api.post('/rooms/$rid/pk', {'minutes': minutes});
+      pk = Map<String, dynamic>.from(r['pk'] as Map);
+      pkResult = null;
+      notifyListeners();
+      return null;
+    } catch (e) {
+      return '$e';
+    }
+  }
+
+  Future<String?> stopPk() async {
+    try {
+      await session.api.post('/rooms/$rid/pk/stop');
+      return null;
+    } catch (e) {
+      return '$e';
+    }
+  }
+
   Future<String?> sendSticker(String pack, int index) async {
     final res = await session.rt.request('room:sticker', {'roomId': roomId, 'pack': pack, 'index': index});
     return res['ok'] == true ? null : (res['error'] as String? ?? 'Sticker nahi gaya');
@@ -321,6 +372,9 @@ class RoomController extends ChangeNotifier {
     }
     _unsubs.clear();
     _bannerTimer?.cancel();
+    _pkResultTimer?.cancel();
+    pk = null;
+    pkResult = null;
     if (roomId != null) {
       await session.rt.request('room:leave', {'roomId': roomId});
     }
