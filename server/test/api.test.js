@@ -60,6 +60,7 @@ before(async () => {
 
 after(async () => {
   sockets.forEach((s) => s.close());
+  await new Promise((r) => setTimeout(r, 500)); // let disconnect handlers finish their queries
   ctx.rt.io.close();
   await new Promise((r) => ctx.server.close(r));
   await ctx.db.destroy();
@@ -354,4 +355,109 @@ test('owner panel: officials, super admin teams, chat rules, manager -> bd chain
   assert.ok(dash.body.roles.official >= 1);
   const bill = await api(OFF).get(`/panel/api/superadmins/${S.user.sid}/bill`);
   assert.equal(bill.status, 200, JSON.stringify(bill.body));
+});
+
+test('daily check-in and tasks', async () => {
+  const U = await guest('Tasker');
+  const s0 = await api(U).get('/tasks');
+  assert.equal(s0.status, 200, JSON.stringify(s0.body));
+  assert.equal(s0.body.checkin.doneToday, false);
+  const c1 = await api(U).post('/tasks/checkin');
+  assert.equal(c1.status, 200, JSON.stringify(c1.body));
+  assert.equal(c1.body.coins, 500);
+  assert.equal(c1.body.balance, 600);
+  assert.equal((await api(U).post('/tasks/checkin')).status, 409);
+  // not done yet
+  assert.equal((await api(U).post('/tasks/moment_1/claim')).status, 400);
+  assert.equal((await api(U).post('/moments', { text: 'Pehla moment!' })).status, 200);
+  const cl = await api(U).post('/tasks/moment_1/claim');
+  assert.equal(cl.status, 200, JSON.stringify(cl.body));
+  assert.equal((await api(U).post('/tasks/moment_1/claim')).status, 409);
+  const s1 = await api(U).get('/tasks');
+  assert.equal(s1.body.checkin.streak, 1);
+  assert.equal(s1.body.tasks.find((t) => t.id === 'moment_1').claimed, true);
+});
+
+test('moments: post with image, feed, like, comment, delete', async () => {
+  const P = await guest('Poster');
+  const V = await guest('Viewer');
+  const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+  const p = await api(P).post('/moments', { text: 'Chai time', image: png });
+  assert.equal(p.status, 200, JSON.stringify(p.body));
+  assert.equal((await api(P).post('/moments', { text: 'jaldi' })).status, 429);
+  assert.equal((await api(V).post('/moments', {})).status, 400);
+  const feed = await api(V).get('/moments');
+  const m = feed.body.moments.find((x) => x.id === p.body.id);
+  assert.ok(m && m.imageUrl && m.user.sid === P.user.sid);
+  const img = await request(ctx.app).get(m.imageUrl);
+  assert.equal(img.status, 200);
+  assert.equal(img.headers['content-type'], 'image/png');
+  const lk = await api(V).post(`/moments/${m.id}/like`);
+  assert.deepEqual(lk.body, { liked: true, likes: 1 });
+  const un = await api(V).post(`/moments/${m.id}/like`);
+  assert.deepEqual(un.body, { liked: false, likes: 0 });
+  assert.equal((await api(V).post(`/moments/${m.id}/comments`, { text: 'Wah!' })).status, 200);
+  const cm = await api(P).get(`/moments/${m.id}/comments`);
+  assert.equal(cm.body.comments[0].text, 'Wah!');
+  const mine = await api(V).get(`/moments?sid=${P.user.sid}`);
+  assert.ok(mine.body.moments.every((x) => x.user.sid === P.user.sid));
+  assert.equal((await request(ctx.app).delete(`/moments/${m.id}`).set('Authorization', `Bearer ${V.token}`)).status, 403);
+  assert.equal((await request(ctx.app).delete(`/moments/${m.id}`).set('Authorization', `Bearer ${P.token}`)).status, 200);
+});
+
+test('families: create, join, badge on profile, kick, leave hands over', async () => {
+  const L = await guest('Leader');
+  const M = await guest('Member');
+  assert.equal((await api(L).post('/families', { name: 'Shaheen', badge: 'SHN' })).status, 400); // not enough gold
+  await ctx.db('users').where({ id: L.user.id }).update({ coins: 60000 });
+  const f = await api(L).post('/families', { name: 'Shaheen', badge: 'SHN', slogan: 'Oonchi parwaz' });
+  assert.equal(f.status, 200, JSON.stringify(f.body));
+  assert.equal((await api(M).post('/families', { name: 'shaheen', badge: 'X' })).status, 409);
+  assert.equal((await api(M).post(`/families/${f.body.fid}/join`)).status, 200);
+  const me = await api(M).get('/users/me');
+  assert.deepEqual(me.body.user.family, { badge: 'SHN', role: 'member' });
+  const info = await api(M).get(`/families/${f.body.fid}`);
+  assert.equal(info.body.family.members, 2);
+  assert.equal(info.body.members[0].family.role, 'leader');
+  assert.equal((await api(M).post(`/families/members/${L.user.sid}`, { action: 'kick' })).status, 403);
+  assert.equal((await api(L).post(`/families/members/${M.user.sid}`, { action: 'elder' })).status, 200);
+  const list = await api(M).get('/families');
+  assert.ok(list.body.families.some((x) => x.fid === f.body.fid));
+  // leader leaves -> elder becomes leader
+  assert.equal((await api(L).post('/families/leave')).status, 200);
+  const mine = await api(M).get('/families/mine');
+  assert.equal(mine.body.myRole, 'leader');
+  assert.equal(mine.body.family.members, 1);
+});
+
+test('room PK: gifts to red/blue seats score for their team', async () => {
+  const O = await guest('PkOwner');
+  const R1 = await guest('RedSeat');
+  const B1 = await guest('BlueSeat');
+  const F = await guest('Fan');
+  await ctx.db('users').where({ id: F.user.id }).update({ coins: 100000 });
+  const rm = (await api(O).post('/rooms', { title: 'PK Mehfil' })).body.room;
+  for (const [who, seat] of [[R1, 2], [B1, 9]]) {
+    const s = await connect(who);
+    const e = await api(who).post(`/rooms/${rm.rid}/enter`);
+    assert.ok((await emit(s, 'room:join', { ticket: e.body.ticket })).ok);
+    const t = await api(who).post(`/rooms/${rm.rid}/seats/${seat}/take`);
+    assert.equal(t.status, 200, JSON.stringify(t.body));
+  }
+  assert.equal((await api(F).post(`/rooms/${rm.rid}/pk`, { minutes: 3 })).status, 403);
+  assert.equal((await api(O).post(`/rooms/${rm.rid}/pk`, { minutes: 7 })).status, 400);
+  const st = await api(O).post(`/rooms/${rm.rid}/pk`, { minutes: 3 });
+  assert.equal(st.status, 200, JSON.stringify(st.body));
+  assert.equal(st.body.pk.running, true);
+  const gifts = (await api(F).get('/gifts')).body.gifts;
+  const g = gifts.find((x) => x.type !== 'lucky');
+  assert.equal((await api(F).post('/gifts/send', { giftId: g.id, qty: 2, toSids: [R1.user.sid], rid: rm.rid })).status, 200);
+  assert.equal((await api(F).post('/gifts/send', { giftId: g.id, qty: 1, toSids: [B1.user.sid], rid: rm.rid })).status, 200);
+  const now = await api(F).get(`/rooms/${rm.rid}/pk`);
+  assert.equal(now.body.pk.red, g.price * 2);
+  assert.equal(now.body.pk.blue, g.price);
+  assert.equal(now.body.pk.topRed[0].user.sid, F.user.sid);
+  const end = await api(O).post(`/rooms/${rm.rid}/pk/stop`);
+  assert.equal(end.body.pk.winner, 'red');
+  assert.equal(end.body.pk.running, false);
 });
