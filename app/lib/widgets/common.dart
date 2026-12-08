@@ -61,11 +61,32 @@ class UserBadges extends StatelessWidget {
     return Wrap(spacing: 4, runSpacing: 4, children: [
       if (user.svipLevel > 0) Pill('SVIP${user.svipLevel}', color: const Color(0xFFB91C1C), fg: const Color(0xFFFFE58A)),
       if (user.queen) const Pill('Queen', color: Color(0xFF9F1239), fg: Color(0xFFFDE68A)),
+      if (user.familyBadge != null && user.familyBadge!.isNotEmpty) FamilyBadge(badge: user.familyBadge!, leader: user.familyRole == 'leader'),
       Pill('Wealth ${user.wealthLevel}', color: const Color(0xFFCA8A04)),
       Pill('Charm ${user.charmLevel}', color: const Color(0xFF15803D)),
       if (roleLabel != null) Pill(roleLabel, color: const Color(0xFF450A0A)),
     ]);
   }
+}
+
+/// Family tag next to a name: a small shield-like gradient chip.
+class FamilyBadge extends StatelessWidget {
+  const FamilyBadge({super.key, required this.badge, this.leader = false});
+  final String badge;
+  final bool leader;
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(colors: leader ? const [Color(0xFFF2B544), Color(0xFFE5487D)] : const [Color(0xFF27C2B0), Color(0xFF3B5BDB)]),
+          borderRadius: const BorderRadius.only(topLeft: Radius.circular(8), topRight: Radius.circular(3), bottomLeft: Radius.circular(3), bottomRight: Radius.circular(8)),
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(leader ? Icons.shield : Icons.shield_outlined, size: 10, color: Colors.white),
+          const SizedBox(width: 2),
+          Text(badge, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Colors.white)),
+        ]),
+      );
 }
 
 /// Name colored by SVIP level (SVIP "color name" perk).
