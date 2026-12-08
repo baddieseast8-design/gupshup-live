@@ -19,6 +19,9 @@ class AppUser {
   final bool resellerSuspended;
   final String? frame;
   final String? ride;
+  /// family badge text and role (leader / elder / member), null if not in a family
+  final String? familyBadge;
+  final String? familyRole;
 
   AppUser({
     required this.id,
@@ -39,6 +42,8 @@ class AppUser {
     this.resellerSuspended = false,
     this.frame,
     this.ride,
+    this.familyBadge,
+    this.familyRole,
   });
 
   factory AppUser.fromJson(Map<String, dynamic> j) => AppUser(
@@ -60,6 +65,8 @@ class AppUser {
         resellerSuspended: j['resellerSuspended'] == true,
         frame: j['frame'] as String?,
         ride: j['ride'] as String?,
+        familyBadge: (j['family'] as Map?)?['badge'] as String?,
+        familyRole: (j['family'] as Map?)?['role'] as String?,
       );
 
   bool get isReseller => resellerType != null;
