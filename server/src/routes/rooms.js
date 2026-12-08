@@ -15,7 +15,7 @@ export async function loadSeats(db, roomId) {
     .leftJoin('users as u', 'u.id', 's.user_id')
     .where('s.room_id', roomId)
     .orderBy('s.seat_no')
-    .select('s.seat_no', 's.locked', 's.muted', 's.user_id', 'u.sid', 'u.name', 'u.avatar', 'u.svip_level', 'u.svip_until', 'u.queen_until', 'u.wealth_exp', 'u.charm_exp', 'u.role', 'u.country', 'u.gender', 'u.bio', 'u.id', 'u.frame_id', 'u.frame_until', 'u.ride_id', 'u.ride_until');
+    .select('s.seat_no', 's.locked', 's.muted', 's.user_id', 'u.sid', 'u.name', 'u.avatar', 'u.svip_level', 'u.svip_until', 'u.queen_until', 'u.wealth_exp', 'u.charm_exp', 'u.role', 'u.country', 'u.gender', 'u.bio', 'u.id', 'u.frame_id', 'u.frame_until', 'u.ride_id', 'u.ride_until', 'u.family_id', 'u.family_role', 'u.family_badge');
   return rows.map((r) => ({
     no: r.seat_no,
     locked: !!r.locked,

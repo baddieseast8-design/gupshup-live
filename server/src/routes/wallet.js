@@ -61,6 +61,10 @@ export function giftRoutes(db, rt) {
       return bal;
     });
 
+    if (room && rt.pk) {
+      const seats = await db('room_seats').where({ room_id: room.id }).whereIn('user_id', receivers.map((u) => u.id));
+      rt.pk.gift(room.id, req.user, receivers, per, new Map(seats.map((s) => [s.user_id, s.seat_no])));
+    }
     if (room) {
       const sender = publicUser(req.user);
       for (const x of results) {
