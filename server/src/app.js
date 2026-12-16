@@ -39,6 +39,8 @@ export async function createApp({ db = makeDb(), sendSms = defaultSendSms } = {}
   await seedOwner(db);
   resetSettingsCache();
   const app = express();
+  // Railway sits in front of us: trust its X-Forwarded-For so rate limits see the real phone
+  app.set('trust proxy', 1);
   const server = http.createServer(app);
   const rt = createRealtime(server, db);
   rt.pk = makePk(rt);

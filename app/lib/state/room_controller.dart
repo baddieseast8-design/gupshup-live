@@ -192,7 +192,14 @@ class RoomController extends ChangeNotifier {
   Future<void> _enter(String? password) async {
     final e = await session.api.post('/rooms/$rid/enter', password == null ? {} : {'password': password});
     roomId = asInt(e['roomId']);
-    final ack = await session.rt.request('room:join', {'ticket': e['ticket']});
+    var ack = await session.rt.request('room:join', {'ticket': e['ticket']});
+    if (ack['ok'] != true) {
+      // a stale connection (old login, or lost in the background): connect again and retry once
+      await session.rt.reconnect();
+      final e2 = await session.api.post('/rooms/$rid/enter', password == null ? {} : {'password': password});
+      roomId = asInt(e2['roomId']);
+      ack = await session.rt.request('room:join', {'ticket': e2['ticket']});
+    }
     if (ack['ok'] != true) throw Exception(ack['error'] ?? 'Could not join the room');
     online = asInt(ack['online']);
     _setSeats(ack['seats']);

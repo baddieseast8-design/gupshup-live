@@ -95,6 +95,7 @@ export function createRealtime(httpServer, db) {
         }
         ack({ ok: true, roomId, online: rt.online(roomId), seats: await loadSeats(db, roomId) });
       } catch (e) {
+        console.warn(`room:join failed for user ${uid}: ${e.message}`);
         ack({ ok: false, error: 'Could not join the room' });
       }
     });
