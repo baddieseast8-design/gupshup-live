@@ -5,6 +5,7 @@ import '../state/room_controller.dart';
 import '../state/session.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/art.dart';
 
 class RoomSettingsScreen extends StatelessWidget {
   const RoomSettingsScreen({super.key});
@@ -51,6 +52,31 @@ class RoomSettingsScreen extends StatelessWidget {
             final v = await _ask(context, 'Room title', (r['title'] ?? '') as String);
             if (v != null && v.isNotEmpty && context.mounted) await _patch(context, {'title': v});
           },
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+          child: Text('Room ka background', style: display(16)),
+        ),
+        SizedBox(
+          height: 150,
+          child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 12), children: [
+            for (final t in roomThemes)
+              GestureDetector(
+                onTap: () => _patch(context, {'theme': t.$1}),
+                child: Container(
+                  width: 84,
+                  margin: const EdgeInsets.symmetric(horizontal: 4),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: roomBackground(r['theme'] as String?) == roomBackground(t.$1) ? AppColors.zari : Colors.white12, width: 2),
+                    image: DecorationImage(image: AssetImage(roomBackground(t.$1)), fit: BoxFit.cover),
+                  ),
+                  alignment: Alignment.bottomCenter,
+                  padding: const EdgeInsets.all(6),
+                  child: Text(t.$2, textAlign: TextAlign.center, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, shadows: [Shadow(blurRadius: 6)])),
+                ),
+              ),
+          ]),
         ),
         ListTile(
           title: const Text('Announcement'),

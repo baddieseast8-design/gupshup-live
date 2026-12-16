@@ -5,6 +5,7 @@ import 'dart:io';
 void main() {
   _android();
   _gradle();
+  _icons();
   _ios();
   stdout.writeln('Platform setup mukammal.');
 }
@@ -28,6 +29,8 @@ void _android() {
   if (missing.isNotEmpty) {
     s = s.replaceFirstMapped(RegExp(r'<manifest[^>]*>'), (m) => '${m.group(0)}\n$missing');
   }
+  // app name under the icon
+  s = s.replaceAll(RegExp(r'android:label="[^"]*"'), 'android:label="Gupshup Live"');
   if (!s.contains('usesCleartextTraffic')) {
     s = s.replaceFirst('<application', '<application\n        android:usesCleartextTraffic="true"');
   }
@@ -81,6 +84,21 @@ subprojects {
     stdout.writeln('build.gradle update ho gaya.');
     _appCompileSdk();
   }
+}
+
+/// Launcher icon: copies tool/icons/mipmap-*/ic_launcher.png over the default Flutter icon.
+void _icons() {
+  final src = Directory('tool/icons');
+  if (!src.existsSync()) return;
+  for (final d in src.listSync().whereType<Directory>()) {
+    final name = d.path.split(Platform.pathSeparator).last;
+    if (!name.startsWith('mipmap-')) continue;
+    final from = File('${d.path}/ic_launcher.png');
+    final toDir = Directory('android/app/src/main/res/$name');
+    if (!from.existsSync() || !toDir.existsSync()) continue;
+    from.copySync('${toDir.path}/ic_launcher.png');
+  }
+  stdout.writeln('Launcher icon lag gaya.');
 }
 
 void _appCompileSdk() {

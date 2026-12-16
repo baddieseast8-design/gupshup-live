@@ -1,4 +1,5 @@
 import 'earnings_screen.dart';
+import '../widgets/art.dart';
 import '../state/billing.dart';
 import 'store_screen.dart';
 import 'offers.dart';
@@ -202,7 +203,15 @@ class _WalletScreenState extends State<WalletScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Wallet')),
       body: ListView(padding: const EdgeInsets.all(16), children: [
-        Text('Coins: ${fmt(me?.coins ?? 0)}', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: AppColors.gold)),
+        ClipRRect(borderRadius: BorderRadius.circular(20), child: Image.asset('assets/brand/poster_recharge.webp', fit: BoxFit.cover)),
+        const SizedBox(height: 14),
+        Row(children: [
+          const CoinIcon(size: 30),
+          const SizedBox(width: 8),
+          Text(fmt(me?.coins ?? 0), style: display(28, color: AppColors.gold)),
+          const SizedBox(width: 6),
+          const Text('gold', style: TextStyle(color: AppColors.muted)),
+        ]),
         const SizedBox(height: 12),
         if (!_storeOk) const Text('Store abhi available nahi (emulator ya store setup baqi).', style: TextStyle(color: AppColors.muted)),
         GridView.count(

@@ -4,28 +4,29 @@ import 'package:google_fonts/google_fonts.dart';
 /// "Mehfil at night" palette: indigo night sky, zari gold, mehndi rose,
 /// firozi tile turquoise and ivory paper.
 class AppColors {
-  static const raat = Color(0xFF150F2E); // night background
-  static const surface = Color(0xFF1F1745);
-  static const raised = Color(0xFF2B2160);
-  static const zari = Color(0xFFF2B544); // gold, the one accent that glows
+  // "Shahi sona": deep aubergine night with royal gold, after the big voice-room apps
+  static const raat = Color(0xFF160A1E); // night background
+  static const surface = Color(0xFF24122E);
+  static const raised = Color(0xFF351A44);
+  static const zari = Color(0xFFF5C451); // gold, the one accent that glows
   static const mehndi = Color(0xFFE5487D); // gifts, hearts, live actions
   static const firozi = Color(0xFF27C2B0); // speaking, online
   static const ivory = Color(0xFFF7EFE1);
-  static const muted = Color(0xFFA99FCB);
+  static const muted = Color(0xFFB9A3C9);
   static const danger = Color(0xFFEF4444);
 
   // kept names used across screens
   static const bg = raat;
-  static const surface2 = Color(0xFF191238);
+  static const surface2 = Color(0xFF1C0E26);
   static const purple = Color(0xFF9B6BFF);
   static const violet = Color(0xFF6D3FE0);
   static const gold = zari;
   static const coral = mehndi;
   static const teal = firozi;
-  static const roomBg = Color(0xFF0E0A24);
+  static const roomBg = Color(0xFF12081A);
   static const meBg = Color(0xFF2A0F2B);
-  static const adminBg = Color(0xFF241552);
-  static const adminCard = Color(0xFF1C1042);
+  static const adminBg = Color(0xFF2A1240);
+  static const adminCard = Color(0xFF22102F);
   static const adminBorder = Color(0xFFB08A4A);
 }
 

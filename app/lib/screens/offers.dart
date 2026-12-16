@@ -10,6 +10,9 @@ import '../widgets/decor.dart';
 import '../widgets/fx.dart';
 import 'me_screen.dart';
 import 'store_screen.dart';
+import 'family_screen.dart';
+import 'tasks_screen.dart';
+import '../widgets/art.dart';
 import 'svip_screen.dart';
 
 Color _hex(String h) => Color(int.parse('FF${h.replaceFirst('#', '')}', radix: 16));
@@ -25,6 +28,10 @@ void openOfferAction(BuildContext context, String action, String target) {
       page = StoreScreen(initialTab: target == 'ride' ? 1 : 0);
     case 'svip':
       page = const SvipScreen();
+    case 'family':
+      page = const FamilyScreen();
+    case 'tasks':
+      page = const TasksScreen();
   }
   if (page != null) Navigator.of(context).push(MaterialPageRoute(builder: (_) => page!));
 }
@@ -78,7 +85,8 @@ class _OfferSliderState extends State<OfferSlider> with SingleTickerProviderStat
     final still = reduceMotion(context);
     return Column(children: [
       SizedBox(
-        height: 118,
+        // banners are 1080x420; keep that shape at the page width
+        height: (MediaQuery.of(context).size.width * 0.92 - 10) / (1080 / 420),
         child: PageView.builder(
           controller: _page,
           itemCount: offers.length,
@@ -91,7 +99,25 @@ class _OfferSliderState extends State<OfferSlider> with SingleTickerProviderStat
               child: Pressable(
                 onTap: () => openOfferAction(context, '${o['action']}', '${o['target'] ?? ''}'),
                 scale: 0.97,
-                child: ClipRRect(
+                child: '${o['image'] ?? ''}'.isNotEmpty
+                    ? ClipRRect(
+                        borderRadius: BorderRadius.circular(18),
+                        child: Stack(fit: StackFit.expand, children: [
+                          bannerImage('${o['image']}'),
+                          if (!still)
+                            AnimatedBuilder(
+                              animation: _shine,
+                              builder: (_, __) => Positioned(
+                                left: -140 + 640 * _shine.value,
+                                top: -30,
+                                bottom: -30,
+                                width: 60,
+                                child: Transform.rotate(angle: 0.35, child: Container(decoration: BoxDecoration(gradient: LinearGradient(colors: [Colors.white.withAlpha(0), Colors.white.withAlpha(70), Colors.white.withAlpha(0)])))),
+                              ),
+                            ),
+                        ]),
+                      )
+                    : ClipRRect(
                   borderRadius: BorderRadius.circular(22),
                   child: Stack(children: [
                     Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: cols)))),
@@ -259,7 +285,7 @@ class _BundleCard extends StatelessWidget {
                     child: Center(
                       child: it['kind'] == 'frame'
                           ? DecorFrame(frameId: '${it['id']}', size: 52, child: Avatar(user: me, size: 52))
-                          : Bobbing(child: Text(rideLooks['${it['id']}']?.emoji ?? '✨', style: const TextStyle(fontSize: 48))),
+                          : Bobbing(child: rideArt('${it['id']}', 64)),
                     ),
                   ),
                   Text('${it['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
@@ -291,7 +317,7 @@ class _BundleCard extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         Row(children: [
-          const Icon(Icons.monetization_on, color: AppColors.zari, size: 20),
+          const CoinIcon(size: 24),
           const SizedBox(width: 4),
           Text(fmt(coins), style: display(22, color: AppColors.zari)),
           const SizedBox(width: 8),

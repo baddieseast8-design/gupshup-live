@@ -10,6 +10,7 @@ import '../widgets/gift_fx.dart';
 import 'gift_sheet.dart';
 import 'sticker_sheet.dart';
 import '../widgets/pk.dart';
+import '../widgets/art.dart';
 import '../widgets/decor.dart';
 import 'room_settings_screen.dart';
 
@@ -66,8 +67,9 @@ class _RoomScreenState extends State<RoomScreen> {
     return Scaffold(
       backgroundColor: AppColors.roomBg,
       body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF221556), AppColors.roomBg, AppColors.roomBg]),
+        decoration: BoxDecoration(
+          color: AppColors.roomBg,
+          image: DecorationImage(image: AssetImage(roomBackground(room['theme'] as String?)), fit: BoxFit.cover),
         ),
         child: SafeArea(
         child: Stack(children: [

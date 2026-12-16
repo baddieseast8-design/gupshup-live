@@ -31,10 +31,27 @@ class GupshupApp extends StatelessWidget {
       theme: buildTheme(),
       home: Consumer<Session>(
         builder: (_, s, __) {
-          if (!s.ready) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+          if (!s.ready) return const SplashView();
           return s.loggedIn ? const Shell() : const LoginScreen();
         },
       ),
     );
   }
+}
+
+
+/// Full-screen splash art shown while the saved session loads.
+class SplashView extends StatelessWidget {
+  const SplashView({super.key});
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        backgroundColor: const Color(0xFF12061C),
+        body: Stack(fit: StackFit.expand, children: [
+          Image.asset('assets/brand/splash.webp', fit: BoxFit.cover),
+          const Align(
+            alignment: Alignment(0, 0.86),
+            child: SizedBox(width: 28, height: 28, child: CircularProgressIndicator(strokeWidth: 2.5, color: Color(0xFFF5C451))),
+          ),
+        ]),
+      );
 }

@@ -5,6 +5,7 @@ import '../state/session.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/fx.dart';
+import '../widgets/art.dart';
 
 /// Rozana inaam: 7-day check-in and daily tasks with gold rewards.
 class TasksScreen extends StatefulWidget {
@@ -137,7 +138,7 @@ class _TasksScreenState extends State<TasksScreen> {
         Column(mainAxisAlignment: MainAxisAlignment.center, children: [
           Text('Din ${i + 1}', style: const TextStyle(fontSize: 10, color: AppColors.muted, fontWeight: FontWeight.w700)),
           const SizedBox(height: 4),
-          Icon(i == 6 ? Icons.redeem : Icons.monetization_on, color: AppColors.zari, size: i == 6 ? 30 : 22),
+          Art3d(i == 6 ? 'money_bag' : 'coin', size: i == 6 ? 40 : 28),
           const SizedBox(height: 2),
           Text(fmt(coins), style: TextStyle(fontSize: i == 6 ? 13 : 11, fontWeight: FontWeight.w800, color: AppColors.ivory)),
         ]),

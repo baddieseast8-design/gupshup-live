@@ -6,6 +6,7 @@ import '../state/session.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/fx.dart';
+import '../widgets/art.dart';
 
 // ---------------------------------------------------------------------------
 // Kamai center: host, agency, BD, super admin and reseller earnings, all
@@ -55,9 +56,9 @@ class _BalanceHero extends StatelessWidget {
   final AppUser me;
   @override
   Widget build(BuildContext context) {
-    Widget cell(String label, int v, Color c, IconData icon) => Expanded(
+    Widget cell(String label, int v, Color c, String art) => Expanded(
           child: Column(children: [
-            Icon(icon, color: c, size: 22),
+            Art3d(art, size: 30),
             const SizedBox(height: 4),
             Text(fmt(v), style: display(20, color: AppColors.ivory)),
             Text(label, style: const TextStyle(color: AppColors.muted, fontSize: 12)),
@@ -67,9 +68,9 @@ class _BalanceHero extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 8),
       decoration: BoxDecoration(gradient: _goldGrad, borderRadius: BorderRadius.circular(24), border: Border.all(color: AppColors.adminBorder.withValues(alpha: 0.6))),
       child: Row(children: [
-        cell('Gold', me.coins, AppColors.zari, Icons.monetization_on),
-        cell('Diamonds', me.diamonds, const Color(0xFF6FB6FF), Icons.diamond),
-        cell('Beans', me.beans, const Color(0xFF8FE39B), Icons.grain),
+        cell('Gold', me.coins, AppColors.zari, 'coin'),
+        cell('Diamonds', me.diamonds, const Color(0xFF6FB6FF), 'gem'),
+        cell('Beans', me.beans, const Color(0xFF8FE39B), 'lucky_clover'),
       ]),
     );
   }

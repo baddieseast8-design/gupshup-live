@@ -5,6 +5,7 @@ import '../state/room_controller.dart';
 import '../state/session.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/art.dart';
 import 'me_screen.dart';
 import '../widgets/fx.dart';
 import '../widgets/gift_fx.dart';
@@ -29,6 +30,7 @@ class _GiftSheet extends StatefulWidget {
 
 class _GiftSheetState extends State<_GiftSheet> {
   List<Gift> _gifts = [];
+  String _tab = 'hot';
   int _gift = 0;
   int _qty = 1;
   final Set<int> _to = {};
@@ -108,6 +110,24 @@ class _GiftSheetState extends State<_GiftSheet> {
               ),
             ]),
           ),
+          const SizedBox(height: 4),
+          Row(children: [
+            for (final t in const [('hot', 'Hot'), ('love', 'Pyar'), ('royal', 'Shahi'), ('lucky', 'Lucky')])
+              if (_gifts.any((g) => g.tab == t.$1))
+                Padding(
+                  padding: const EdgeInsets.only(right: 14),
+                  child: GestureDetector(
+                    onTap: () => setState(() {
+                      _tab = t.$1;
+                      _gift = _gifts.indexWhere((g) => g.tab == t.$1);
+                    }),
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      Text(t.$2, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: _tab == t.$1 ? AppColors.zari : AppColors.muted)),
+                      AnimatedContainer(duration: const Duration(milliseconds: 200), margin: const EdgeInsets.only(top: 3), height: 3, width: _tab == t.$1 ? 18 : 0, decoration: BoxDecoration(color: AppColors.zari, borderRadius: BorderRadius.circular(2))),
+                    ]),
+                  ),
+                ),
+          ]),
           const SizedBox(height: 8),
           if (_gifts.isEmpty)
             const Padding(padding: EdgeInsets.all(30), child: Center(child: CircularProgressIndicator()))
@@ -121,6 +141,7 @@ class _GiftSheetState extends State<_GiftSheet> {
               childAspectRatio: 0.8,
               children: [
                 for (var i = 0; i < _gifts.length; i++)
+                  if (_gifts[i].tab == _tab)
                   Pressable(
                     onTap: () => setState(() => _gift = i),
                     child: AnimatedContainer(
@@ -131,10 +152,14 @@ class _GiftSheetState extends State<_GiftSheet> {
                         border: Border.all(color: i == _gift ? AppColors.zari : Colors.transparent, width: 1.5),
                       ),
                       child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                        AnimatedScale(scale: i == _gift ? 1.18 : 1, duration: const Duration(milliseconds: 180), curve: Curves.easeOutBack, child: GiftIcon(id: _gifts[i].id, size: 44)),
+                        AnimatedScale(scale: i == _gift ? 1.18 : 1, duration: const Duration(milliseconds: 180), curve: Curves.easeOutBack, child: GiftIcon(id: _gifts[i].id, size: 50)),
                         const SizedBox(height: 4),
-                        Text(_gifts[i].name, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                        Text(fmt(_gifts[i].price), style: const TextStyle(fontSize: 11, color: AppColors.gold)),
+                        Text(_gifts[i].name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                          const CoinIcon(size: 12),
+                          const SizedBox(width: 2),
+                          Text(fmt(_gifts[i].price), style: const TextStyle(fontSize: 11, color: AppColors.gold)),
+                        ]),
                       ]),
                     ),
                   ),
@@ -142,7 +167,9 @@ class _GiftSheetState extends State<_GiftSheet> {
             ),
           const SizedBox(height: 12),
           Row(children: [
-            Text('Balance ${fmt(coins)}', style: const TextStyle(color: AppColors.gold, fontWeight: FontWeight.w700)),
+            const CoinIcon(size: 18),
+            const SizedBox(width: 4),
+            Text(fmt(coins), style: const TextStyle(color: AppColors.gold, fontWeight: FontWeight.w700)),
             TextButton(
               onPressed: () {
                 final nav = Navigator.of(context);

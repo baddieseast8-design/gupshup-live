@@ -282,7 +282,7 @@ test('store: buy frame + ride, equip, decor in profile, sticker rules', async ()
   assert.equal(me.body.user.ride, 'dragon');
   const { stickerFor } = await import('../src/routes/store.js');
   assert.equal(stickerFor({ svip_level: 0, svip_until: null }, 'shahi', 0), null);
-  assert.equal(stickerFor({ svip_level: 5, svip_until: new Date(Date.now() + 1e6) }, 'shahi', 0).emoji, '👑');
+  assert.equal(stickerFor({ svip_level: 5, svip_until: new Date(Date.now() + 1e6) }, 'shahi', 0).emoji, 'crown');
 });
 
 test('offers slider + bundle purchase grants coins, items and svip once', async () => {

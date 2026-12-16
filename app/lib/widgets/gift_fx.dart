@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../models.dart';
@@ -5,6 +6,7 @@ import '../state/room_controller.dart';
 import '../theme.dart';
 import 'common.dart';
 import 'fx.dart';
+import 'art.dart';
 import 'decor.dart';
 
 class GiftVisual {
@@ -33,6 +35,23 @@ GiftVisual giftVisual(String id) {
       return const GiftVisual(Icons.castle, Color(0xFFE6C9FF));
     case 'lucky_clover':
       return const GiftVisual(Icons.auto_awesome, Color(0xFF8FE39B));
+    case 'kiss':
+    case 'love_letter':
+    case 'bouquet':
+    case 'teddy':
+      return const GiftVisual(Icons.favorite, Color(0xFFFF7AA8));
+    case 'ring':
+    case 'planet':
+      return const GiftVisual(Icons.diamond, Color(0xFFB489FF));
+    case 'dragon':
+      return const GiftVisual(Icons.whatshot, Color(0xFF34D399));
+    case 'lion':
+    case 'cake':
+    case 'lollipop':
+      return const GiftVisual(Icons.star, Color(0xFFFFC34A));
+    case 'helicopter':
+    case 'yacht':
+      return const GiftVisual(Icons.flight, Color(0xFF6FB6FF));
     default:
       return const GiftVisual(Icons.card_giftcard, AppColors.zari);
   }
@@ -46,6 +65,7 @@ class GiftIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final v = giftVisual(id);
+    if (art3dKeys.contains(id)) return Art3d(id, size: size, glow: size >= 80 ? v.color : null);
     return Container(
       width: size,
       height: size,
@@ -264,7 +284,10 @@ class _BigGift extends StatelessWidget {
         child: Stack(alignment: Alignment.center, children: [
           Positioned.fill(child: CustomPaint(painter: BurstPainter(burst, v.color))),
           Column(mainAxisSize: MainAxisSize.min, children: [
-            Transform.scale(scale: 0.3 + 0.7 * pop, child: GiftIcon(id: fx.giftId, size: 170)),
+            Transform.scale(
+              scale: 0.3 + 0.7 * pop,
+              child: Transform.translate(offset: Offset(0, -10 * math.sin(t * math.pi * 6)), child: GiftIcon(id: fx.giftId, size: 220)),
+            ),
             const SizedBox(height: 18),
             Text('${fx.giftName} x${fx.qty}', style: display(34, color: AppColors.zari)),
             const SizedBox(height: 6),

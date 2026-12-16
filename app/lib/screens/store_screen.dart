@@ -5,6 +5,7 @@ import '../state/session.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/decor.dart';
+import '../widgets/art.dart';
 
 /// Dukaan: avatar frames and entry rides, bought for 7/15/30 days.
 class StoreScreen extends StatefulWidget {
@@ -55,7 +56,7 @@ class _StoreScreenState extends State<StoreScreen> {
           actions: [
             Padding(
               padding: const EdgeInsets.only(right: 14),
-              child: Center(child: Row(children: [const Icon(Icons.monetization_on, color: AppColors.zari, size: 18), const SizedBox(width: 4), Text(fmt(me.coins), style: display(16, color: AppColors.zari))])),
+              child: Center(child: Row(children: [const CoinIcon(size: 22), const SizedBox(width: 4), Text(fmt(me.coins), style: display(16, color: AppColors.zari))])),
             ),
           ],
           bottom: const TabBar(indicatorColor: AppColors.zari, labelColor: AppColors.zari, unselectedLabelColor: AppColors.muted, tabs: [Tab(text: 'Frames'), Tab(text: 'Entry sawari')]),
@@ -118,7 +119,7 @@ class _StoreScreenState extends State<StoreScreen> {
                   Text('${it['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: display(16)),
                   const SizedBox(height: 2),
                   Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    const Icon(Icons.monetization_on, color: AppColors.zari, size: 14),
+                    const CoinIcon(size: 16),
                     const SizedBox(width: 3),
                     Text('${fmt(_price(it, 7))} / 7 din', style: const TextStyle(color: AppColors.zari, fontWeight: FontWeight.w700, fontSize: 12)),
                   ]),
@@ -138,7 +139,7 @@ class _StoreScreenState extends State<StoreScreen> {
 
   Widget _preview(String kind, String id, AppUser me, double size, int i) => kind == 'frame'
       ? DecorFrame(frameId: id, size: size, child: Avatar(user: me, size: size))
-      : Bobbing(delay: i * 0.17, child: Text(rideLooks[id]?.emoji ?? '✨', style: TextStyle(fontSize: size, shadows: [Shadow(color: rideLooks[id]?.colors[1] ?? AppColors.zari, blurRadius: 16)])));
+      : Bobbing(delay: i * 0.17, child: rideArt(id, size * 1.2, glow: true));
 
   Future<void> _detail(String kind, Map<String, dynamic> it, AppUser me) async {
     final id = '${it['id']}';

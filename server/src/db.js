@@ -307,7 +307,16 @@ export async function addColumns(db) {
       t.boolean('active').notNullable().defaultTo(true);
     });
     const { DEFAULT_OFFERS } = await import('./config.js');
-    await db('offers').insert(DEFAULT_OFFERS);
+    await db('offers').insert(DEFAULT_OFFERS.map(({ image, ...o }) => o));
+  }
+  // banner images for the home slider (added later): fill the defaults once
+  if (!(await db.schema.hasColumn('offers', 'image'))) {
+    await db.schema.alterTable('offers', (t) => t.string('image'));
+    const { DEFAULT_OFFERS } = await import('./config.js');
+    for (const o of DEFAULT_OFFERS) {
+      const n = await db('offers').where({ title: o.title }).update({ image: o.image });
+      if (!n) await db('offers').insert(o);
+    }
   }
   await add('purchases', 'kind', (t) => t.string('kind').notNullable().defaultTo('coins'));
   if (!(await db.schema.hasTable('settlements'))) {

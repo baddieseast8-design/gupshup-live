@@ -117,8 +117,16 @@ class Gift {
   final String name;
   final int price;
   final String type;
-  Gift({required this.id, required this.name, required this.price, required this.type});
-  factory Gift.fromJson(Map<String, dynamic> j) => Gift(id: j['id'] as String, name: j['name'] as String, price: _i(j['price']), type: j['type'] as String);
+  /// gift panel tab: hot | love | royal | lucky
+  final String tab;
+  Gift({required this.id, required this.name, required this.price, required this.type, this.tab = 'hot'});
+  factory Gift.fromJson(Map<String, dynamic> j) => Gift(
+        id: j['id'] as String,
+        name: j['name'] as String,
+        price: _i(j['price']),
+        type: j['type'] as String,
+        tab: (j['tab'] as String?) ?? (j['type'] == 'big' ? 'royal' : j['type'] == 'lucky' ? 'lucky' : 'hot'),
+      );
 }
 
 /// One line in the room chat area.

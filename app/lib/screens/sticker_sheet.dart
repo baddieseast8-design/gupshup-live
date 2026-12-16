@@ -5,6 +5,7 @@ import '../state/session.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/decor.dart';
+import '../widgets/art.dart';
 
 Map<String, dynamic>? _storeCache;
 
@@ -96,7 +97,7 @@ class _StickerSheetState extends State<_StickerSheet> {
                   child: Container(
                     decoration: BoxDecoration(color: AppColors.raised, borderRadius: BorderRadius.circular(16)),
                     alignment: Alignment.center,
-                    child: Bobbing(amount: 2.5, delay: i * 0.13, child: Text(items[i], style: const TextStyle(fontSize: 34))),
+                    child: Bobbing(amount: 2.5, delay: i * 0.13, child: Art3d(items[i], size: 50)),
                   ),
                 ),
               ),

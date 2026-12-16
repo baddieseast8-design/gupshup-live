@@ -86,6 +86,11 @@ class _SvipScreenState extends State<SvipScreen> {
         ]),
       ),
       body: ListView(children: [
+        if (!_queen)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+            child: ClipRRect(borderRadius: BorderRadius.circular(20), child: Image.asset('assets/brand/poster_svip.webp', fit: BoxFit.cover)),
+          ),
         if (!_queen) ...[
           SizedBox(
             height: 44,
@@ -123,7 +128,7 @@ class _SvipScreenState extends State<SvipScreen> {
             child: Column(children: [
               const Text('Is level ki muft sawari', style: TextStyle(fontWeight: FontWeight.w800)),
               const SizedBox(height: 6),
-              Bobbing(child: Text(rideLooks[svipRides[_tier]]?.emoji ?? '', style: const TextStyle(fontSize: 56))),
+              Bobbing(child: rideArt(svipRides[_tier], 84, glow: true)),
               Text(rideNames[svipRides[_tier]] ?? '', style: const TextStyle(color: Color(0xFFFFE58A), fontWeight: FontWeight.w700)),
             ]),
           ),

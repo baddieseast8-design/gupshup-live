@@ -4,6 +4,7 @@ import '../models.dart';
 import '../theme.dart';
 import 'common.dart';
 import 'fx.dart';
+import 'art.dart';
 
 // ---------------------------------------------------------------------------
 // Decorations: animated avatar frames, entry rides, stickers and the SVIP
@@ -18,32 +19,43 @@ class FrameLook {
 }
 
 const frameLooks = <String, FrameLook>{
-  'rose_vine': FrameLook('petals', [Color(0xFFE5487D), Color(0xFFFFB3C7), Color(0xFF2FA36B)], topper: '🌹'),
+  'rose_vine': FrameLook('petals', [Color(0xFFE5487D), Color(0xFFFFB3C7), Color(0xFF2FA36B)], topper: 'rose'),
   'firozi_wave': FrameLook('wave', [Color(0xFF27C2B0), Color(0xFF9BF3E6), Color(0xFF1B6F8F)]),
   'neon_pulse': FrameLook('pulse', [Color(0xFF9B6BFF), Color(0xFF6FB6FF), Color(0xFFE5487D)]),
-  'zari_crown': FrameLook('ring', [Color(0xFFF2B544), Color(0xFFFFF1B8), Color(0xFFB7791F)], topper: '👑'),
+  'zari_crown': FrameLook('ring', [Color(0xFFF2B544), Color(0xFFFFF1B8), Color(0xFFB7791F)], topper: 'crown'),
   'star_orbit': FrameLook('orbit', [Color(0xFFFFD36E), Color(0xFFFFFFFF), Color(0xFF6FB6FF)]),
-  'peacock': FrameLook('feathers', [Color(0xFF1E9E8F), Color(0xFF3B5BDB), Color(0xFFF2B544)], topper: '🦚'),
-  'phoenix': FrameLook('flame', [Color(0xFFFF7A3D), Color(0xFFFFD36E), Color(0xFFE5487D)], topper: '🔥'),
-  'galaxy': FrameLook('galaxy', [Color(0xFF6D3FE0), Color(0xFFE5487D), Color(0xFF27C2B0)], topper: '✨'),
+  'peacock': FrameLook('feathers', [Color(0xFF1E9E8F), Color(0xFF3B5BDB), Color(0xFFF2B544)], topper: 'peacock'),
+  'phoenix': FrameLook('flame', [Color(0xFFFF7A3D), Color(0xFFFFD36E), Color(0xFFE5487D)], topper: 'fire'),
+  'galaxy': FrameLook('galaxy', [Color(0xFF6D3FE0), Color(0xFFE5487D), Color(0xFF27C2B0)], topper: 'sparkles'),
 };
 
 class RideLook {
-  const RideLook(this.emoji, this.colors);
+  const RideLook(this.emoji, this.colors, {this.flip = false});
+  /// 3D art key (assets/3d/<key>.png)
   final String emoji;
   final List<Color> colors;
+  /// mirror the art so the ride faces left (it drives in from the right)
+  final bool flip;
 }
 
 const rideLooks = <String, RideLook>{
-  'rickshaw': RideLook('🛺', [Color(0xFF16A394), Color(0xFFF2B544)]),
-  'bike': RideLook('🏍️', [Color(0xFF1D4ED8), Color(0xFF38BDF8)]),
-  'truck_art': RideLook('🚚', [Color(0xFFE5487D), Color(0xFFF2B544)]),
-  'sports_car': RideLook('🏎️', [Color(0xFFB91C1C), Color(0xFFFFD36E)]),
-  'royal_horse': RideLook('🐎', [Color(0xFF8E1C2E), Color(0xFFF2B544)]),
-  'magic_carpet': RideLook('🧞', [Color(0xFF6D3FE0), Color(0xFF27C2B0)]),
-  'dragon': RideLook('🐉', [Color(0xFF166534), Color(0xFFFFD36E)]),
-  'jet': RideLook('🛩️', [Color(0xFF334155), Color(0xFF93C5FD)]),
+  'rickshaw': RideLook('rickshaw', [Color(0xFF16A394), Color(0xFFF2B544)]),
+  'bike': RideLook('bike', [Color(0xFF1D4ED8), Color(0xFF38BDF8)]),
+  'truck_art': RideLook('truck', [Color(0xFFE5487D), Color(0xFFF2B544)]),
+  'sports_car': RideLook('car', [Color(0xFFB91C1C), Color(0xFFFFD36E)]),
+  'royal_horse': RideLook('horse', [Color(0xFF8E1C2E), Color(0xFFF2B544)]),
+  'magic_carpet': RideLook('genie', [Color(0xFF6D3FE0), Color(0xFF27C2B0)]),
+  'dragon': RideLook('dragon', [Color(0xFF166534), Color(0xFFFFD36E)]),
+  'jet': RideLook('airplane', [Color(0xFF334155), Color(0xFF93C5FD)], flip: true),
 };
+
+/// A ride's 3D art, mirrored when needed.
+Widget rideArt(String? rideId, double size, {bool glow = false}) {
+  final look = rideLooks[rideId];
+  if (look == null) return Art3d('sparkles', size: size);
+  final img = Art3d(look.emoji, size: size, glow: glow ? look.colors[1] : null);
+  return look.flip ? Transform.flip(flipX: true, child: img) : img;
+}
 
 const rideNames = <String, String>{
   'rickshaw': 'Rangeela rickshaw', 'bike': 'Sports bike', 'truck_art': 'Truck art', 'sports_car': 'Lal sports car',
@@ -91,7 +103,7 @@ class _DecorFrameState extends State<DecorFrame> with SingleTickerProviderStateM
             if (look.topper != null)
               Positioned(
                 top: -widget.size * 0.12 + math.sin(t * math.pi * 4) * 2,
-                child: Text(look.topper!, style: TextStyle(fontSize: widget.size * 0.3)),
+                child: Art3d(look.topper!, size: widget.size * 0.36),
               ),
           ]);
         },
@@ -308,7 +320,7 @@ class RideEntry extends StatelessWidget {
           Positioned(
             left: 0,
             top: bob,
-            child: Text(look.emoji, style: TextStyle(fontSize: h * 1.05, shadows: [Shadow(color: look.colors[1], blurRadius: 18)])),
+            child: rideArt(rideId, h * 1.25, glow: true),
           ),
         ]),
       ),
@@ -362,7 +374,7 @@ class _StickerPopState extends State<StickerPop> with SingleTickerProviderStateM
 
   @override
   Widget build(BuildContext context) {
-    final style = widget.emoji.runes.first % 3; // 0 bounce, 1 spin, 2 heartbeat
+    final style = widget.emoji.codeUnits.fold<int>(0, (a, b) => a + b) % 3; // 0 bounce, 1 spin, 2 heartbeat
     return IgnorePointer(
       child: AnimatedBuilder(
         animation: _c,
@@ -378,7 +390,7 @@ class _StickerPopState extends State<StickerPop> with SingleTickerProviderStateM
             opacity: fade.clamp(0.0, 1.0),
             child: Transform.translate(
               offset: Offset(0, dy),
-              child: Transform.rotate(angle: angle, child: Transform.scale(scale: scale, child: Text(widget.emoji, style: TextStyle(fontSize: widget.size)))),
+              child: Transform.rotate(angle: angle, child: Transform.scale(scale: scale, child: Art3d(widget.emoji, size: widget.size * 1.15))),
             ),
           );
         },
