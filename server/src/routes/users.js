@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { wrap, HttpError, publicUser, privateUser } from '../util.js';
-import { expForLevel, levelFromExp } from '../config.js';
+import { wrap, HttpError, publicUser, privateUser, isActive } from '../util.js';
+import { expForLevel, levelFromExp, GIF_AVATAR_SVIP, SECRET_VISIT_SVIP } from '../config.js';
 
 export const AVATAR_MAX_BYTES = 2 * 1024 * 1024;
 const AVATAR_MAX_CHARS = Math.ceil((AVATAR_MAX_BYTES * 4) / 3) + 64;
@@ -16,16 +16,27 @@ export function sniffImage(b) {
   return null;
 }
 
-/** Public: a user's uploaded picture (no login, so Image.network can load it). */
+const svipOf = (u) => (u && isActive(u.svip_until) ? Number(u.svip_level) : 0);
+const animatedMime = (m) => m === 'image/gif' || m === 'image/webp';
+
+/** Public: a user's uploaded picture (no login, so Image.network can load it).
+ *  Animated photos only move while the owner is SVIP6+; after that the still frame is shown. */
 export function avatarRoute(db) {
   const r = Router();
   r.get('/:sid', wrap(async (req, res) => {
-    const u = await db('users').where({ sid: Number(req.params.sid) }).first('id');
+    const u = await db('users').where({ sid: Number(req.params.sid) }).first('id', 'svip_level', 'svip_until');
     const a = u && (await db('user_avatars').where({ user_id: u.id }).first());
     if (!a) throw new HttpError(404, 'Picture not found');
-    res.set('Content-Type', a.mime);
-    res.set('Cache-Control', 'public, max-age=604800, immutable');
-    res.send(Buffer.from(a.data, 'base64'));
+    let mime = a.mime;
+    let data = a.data;
+    if (animatedMime(mime) && svipOf(u) < GIF_AVATAR_SVIP && a.still_data) {
+      mime = a.still_mime;
+      data = a.still_data;
+    }
+    res.set('Content-Type', mime);
+    // animated photos are re-checked hourly, so a lapsed SVIP stops moving soon
+    res.set('Cache-Control', animatedMime(a.mime) ? 'public, max-age=3600' : 'public, max-age=604800, immutable');
+    res.send(Buffer.from(data, 'base64'));
   }));
   return r;
 }
@@ -84,16 +95,26 @@ export default function userRoutes(db) {
 
   // Profile picture from the phone. GIF and WebP keep their animation.
   r.post('/me/avatar', wrap(async (req, res) => {
-    const body = z.object({ image: z.string().max(AVATAR_MAX_CHARS, 'The picture must be under 2 MB') }).parse(req.body);
+    const body = z.object({
+      image: z.string().max(AVATAR_MAX_CHARS, 'The picture must be under 2 MB'),
+      still: z.string().max(1_000_000).optional(), // first frame of an animated photo
+    }).parse(req.body);
     const m = /^data:(image\/(?:gif|png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/.exec(body.image);
     if (!m) throw new HttpError(400, 'Only JPG, PNG, GIF or WebP pictures');
     const buf = Buffer.from(m[2], 'base64');
     const kind = sniffImage(buf);
     if (!kind || `image/${kind}` !== m[1]) throw new HttpError(400, 'The picture is damaged');
     if (buf.length > AVATAR_MAX_BYTES) throw new HttpError(400, 'The picture must be under 2 MB');
+    let still = { mime: null, data: null };
+    if (animatedMime(m[1])) {
+      if (svipOf(req.user) < GIF_AVATAR_SVIP) throw new HttpError(403, `Animated photos are an SVIP${GIF_AVATAR_SVIP}+ privilege`);
+      const sm = /^data:(image\/(?:png|jpeg));base64,([A-Za-z0-9+/=]+)$/.exec(body.still || '');
+      if (!sm || sniffImage(Buffer.from(sm[2], 'base64')) !== sm[1].slice(6)) throw new HttpError(400, 'A still copy of the animated photo is needed');
+      still = { mime: sm[1], data: sm[2] };
+    }
     const now = Date.now();
-    const row = { user_id: req.user.id, mime: m[1], data: m[2], updated_ms: now };
-    await db('user_avatars').insert(row).onConflict('user_id').merge(['mime', 'data', 'updated_ms']);
+    const row = { user_id: req.user.id, mime: m[1], data: m[2], still_mime: still.mime, still_data: still.data, updated_ms: now };
+    await db('user_avatars').insert(row).onConflict('user_id').merge(['mime', 'data', 'still_mime', 'still_data', 'updated_ms']);
     await db('users').where({ id: req.user.id }).update({ avatar: `/avatars/${req.user.sid}?v=${now}` });
     res.json({ user: privateUser(await db('users').where({ id: req.user.id }).first()), animated: kind === 'gif' || kind === 'webp' });
   }));
@@ -127,7 +148,8 @@ export default function userRoutes(db) {
   r.get('/:sid', wrap(async (req, res) => {
     const u = await db('users').where({ sid: Number(req.params.sid) }).first();
     if (!u) throw new HttpError(404, 'User not found');
-    if (u.id !== req.user.id) {
+    // SVIP7+ visit in secret: nothing is recorded in the other person's visitor list
+    if (u.id !== req.user.id && svipOf(req.user) < SECRET_VISIT_SVIP) {
       await db('profile_visits')
         .insert({ visitor_id: req.user.id, user_id: u.id, seen: false, created_at: new Date() })
         .onConflict(['visitor_id', 'user_id']).merge({ seen: false, created_at: new Date() });

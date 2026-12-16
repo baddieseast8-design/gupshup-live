@@ -496,8 +496,13 @@ const svipPrivileges = <Privilege>[
   Privilege('Royal stickers', 5, Icons.emoji_events, Color(0xFFFFD36E)),
   Privilege('Kick protection', 5, Icons.shield, Color(0xFF9B6BFF)),
   Privilege('Store 10% off', 6, Icons.local_offer, Color(0xFF38BDF8)),
+  Privilege('Animated GIF photo', 6, Icons.gif_box, Color(0xFFE879F9)),
+  Privilege('Secret profile visits', 7, Icons.visibility_off, Color(0xFF94A3B8)),
   Privilege('Store 20% off', 8, Icons.sell, Color(0xFFF87171)),
 ];
+
+/// SVIP level needed for an animated (GIF / WebP) profile photo; same as the server
+const gifAvatarSvip = 6;
 
 const svipRides = [null, 'rickshaw', 'rickshaw', 'bike', 'truck_art', 'sports_car', 'royal_horse', 'magic_carpet', 'dragon'];
 

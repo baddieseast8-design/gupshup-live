@@ -41,7 +41,7 @@ export async function createApp({ db = makeDb(), sendSms = defaultSendSms } = {}
   app.use(helmet());
   app.use(cors());
   // profile pictures (animated GIFs) need a bigger body than everything else
-  const bigJson = express.json({ limit: '3mb' });
+  const bigJson = express.json({ limit: '4mb' });
   const json = express.json({ limit: '1mb' });
   app.use((req, res, next) => (req.path === '/users/me/avatar' ? bigJson : json)(req, res, next));
 

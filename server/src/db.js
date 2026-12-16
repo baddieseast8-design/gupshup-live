@@ -287,6 +287,9 @@ export async function addColumns(db) {
     t.text('data').notNullable(); // base64
     t.bigInteger('updated_ms').notNullable();
   });
+  // first frame of an animated photo, shown once the owner is no longer SVIP6+
+  await add('user_avatars', 'still_mime', (t) => t.string('still_mime', 20));
+  await add('user_avatars', 'still_data', (t) => t.text('still_data'));
   // families
   await mk('families', (t) => {
     t.increments('id');

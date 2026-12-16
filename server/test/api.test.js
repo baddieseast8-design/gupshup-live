@@ -465,7 +465,16 @@ test('room PK: gifts to red/blue seats score for their team', async () => {
 test('profile picture: animated gif upload, public url, role and room frames', async () => {
   const H = await guest('GifHost');
   const gif = 'R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
-  const up = await api(H).post('/users/me/avatar', { image: `data:image/gif;base64,${gif}` });
+  const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+  // still photos are for everyone, animated ones need SVIP6+
+  const still = await api(H).post('/users/me/avatar', { image: `data:image/png;base64,${png}` });
+  assert.equal(still.status, 200, JSON.stringify(still.body));
+  assert.equal(still.body.animated, false);
+  const denied = await api(H).post('/users/me/avatar', { image: `data:image/gif;base64,${gif}`, still: `data:image/png;base64,${png}` });
+  assert.equal(denied.status, 403);
+  await ctx.db('users').where({ id: H.user.id }).update({ svip_level: 6, svip_until: new Date(Date.now() + 86400000) });
+  assert.equal((await api(H).post('/users/me/avatar', { image: `data:image/gif;base64,${gif}` })).status, 400); // still copy missing
+  const up = await api(H).post('/users/me/avatar', { image: `data:image/gif;base64,${gif}`, still: `data:image/png;base64,${png}` });
   assert.equal(up.status, 200, JSON.stringify(up.body));
   assert.match(up.body.user.avatar, /^\/avatars\/\d+\?v=\d+$/);
   assert.equal(up.body.animated, true);
@@ -477,6 +486,10 @@ test('profile picture: animated gif upload, public url, role and room frames', a
   assert.equal(pic.status, 200);
   assert.equal(pic.headers['content-type'], 'image/gif');
   assert.equal(pic.body.toString('ascii', 0, 4), 'GIF8');
+  // once SVIP runs out the still frame is served instead
+  await ctx.db('users').where({ id: H.user.id }).update({ svip_until: new Date(Date.now() - 1000) });
+  const lapsed = await request(ctx.app).get(up.body.user.avatar);
+  assert.equal(lapsed.headers['content-type'], 'image/png');
   // the label has to match the bytes, and junk is refused
   assert.equal((await api(H).post('/users/me/avatar', { image: `data:image/png;base64,${gif}` })).status, 400);
   assert.equal((await api(H).post('/users/me/avatar', { image: 'data:image/gif;base64,aGVsbG8gd29ybGQgaGVsbG8=' })).status, 400);
@@ -525,4 +538,20 @@ test('old Roman Urdu slider offers are renamed to English on start', async () =>
   const row = await ctx.db('offers').where({ sort: 99 }).first();
   assert.equal(row.title, 'Daily rewards');
   assert.equal(row.subtitle, '5,000 gold on day 7');
+});
+
+test('SVIP7+ visit profiles in secret', async () => {
+  const V = await guest('Visitor7');
+  const T = await guest('Target');
+  await api(V).get(`/users/${T.user.sid}`);
+  assert.equal((await api(T).get('/users/me/visitors')).body.visitors.length, 1);
+  const S = await guest('Secret7');
+  await ctx.db('users').where({ id: S.user.id }).update({ svip_level: 7, svip_until: new Date(Date.now() + 86400000) });
+  await api(S).get(`/users/${T.user.sid}`);
+  const v = (await api(T).get('/users/me/visitors')).body.visitors;
+  assert.equal(v.length, 1);
+  assert.equal(v[0].sid, V.user.sid);
+  const cat = await api(S).get('/store');
+  assert.ok(cat.body.privileges.find((p) => p.key === 'gif_avatar' && p.from === 6));
+  assert.ok(cat.body.privileges.find((p) => p.key === 'secret_visits' && p.from === 7));
 });

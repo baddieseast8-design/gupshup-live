@@ -145,8 +145,14 @@ export const SVIP_PRIVILEGES = [
   { key: 'royal_stickers', name: 'Royal stickers', from: 5 },
   { key: 'anti_kick', name: 'Kick protection', from: 5 },
   { key: 'store_discount', name: '10% off in the store', from: 6 },
+  { key: 'gif_avatar', name: 'Animated GIF profile photo', from: 6 },
+  { key: 'secret_visits', name: 'Secret profile visits', from: 7 },
   { key: 'store_discount_20', name: '20% off in the store', from: 8 },
 ];
+// SVIP level needed for an animated (GIF / WebP) profile photo
+export const GIF_AVATAR_SVIP = 6;
+// SVIP level whose profile visits do not show up in the other person's visitor list
+export const SECRET_VISIT_SVIP = 7;
 export const svipDiscount = (level) => (level >= 8 ? 0.2 : level >= 6 ? 0.1 : 0);
 
 // ---------------------------------------------------------------------------

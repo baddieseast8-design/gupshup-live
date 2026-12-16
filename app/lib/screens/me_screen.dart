@@ -22,6 +22,7 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import 'admin_screen.dart';
 import 'svip_screen.dart';
+import '../widgets/decor.dart';
 
 class MeScreen extends StatelessWidget {
   const MeScreen({super.key});
@@ -130,7 +131,7 @@ class MeScreen extends StatelessWidget {
           ListTile(
             leading: const Icon(Icons.gif_box, color: AppColors.zari),
             title: const Text('Change profile photo', style: TextStyle(fontWeight: FontWeight.w700)),
-            subtitle: const Text('JPG, PNG or animated GIF, up to 2 MB'),
+            subtitle: Text((s.me?.svipLevel ?? 0) >= gifAvatarSvip ? 'JPG, PNG or animated GIF, up to 2 MB' : 'JPG or PNG. Animated GIF is for SVIP$gifAvatarSvip and above'),
             onTap: () => Navigator.pop(c, 'photo'),
           ),
           if (s.me?.avatar != null)
@@ -155,29 +156,61 @@ class MeScreen extends StatelessWidget {
     }
   }
 
-  /// Picks a picture without re-encoding it, so an animated GIF stays animated.
-  /// Still photos are shrunk to 512 px before upload.
+  /// Picks a picture without re-encoding it, so an animated GIF stays animated
+  /// (SVIP6+ only). Still photos, and GIFs from everyone else, go up as a
+  /// 512 px PNG of the first frame.
   Future<bool> _uploadAvatar(BuildContext context, Session s) async {
     final f = await ImagePicker().pickImage(source: ImageSource.gallery);
     if (f == null) return false;
-    var bytes = await f.readAsBytes();
-    var mime = _imageMime(bytes);
-    if (mime == 'image/gif' || mime == 'image/webp') {
+    final bytes = await f.readAsBytes();
+    final mime = _imageMime(bytes);
+    final animated = mime == 'image/gif' || mime == 'image/webp';
+    final svip = s.me?.svipLevel ?? 0;
+    if (animated && svip >= gifAvatarSvip) {
       if (bytes.length > 2 * 1024 * 1024) {
         if (context.mounted) toast(context, 'GIF must be under 2 MB');
         return false;
       }
-    } else {
-      final codec = await ui.instantiateImageCodec(bytes, targetWidth: 512);
-      final frame = await codec.getNextFrame();
-      final data = await frame.image.toByteData(format: ui.ImageByteFormat.png);
-      if (data == null) return false;
-      bytes = data.buffer.asUint8List();
-      mime = 'image/png';
+      final still = await _stillPng(bytes);
+      if (still == null) return false;
+      if (context.mounted) toast(context, 'Uploading photo...');
+      await s.api.post('/users/me/avatar', {
+        'image': 'data:$mime;base64,${base64Encode(bytes)}',
+        'still': 'data:image/png;base64,${base64Encode(still)}',
+      });
+      return true;
     }
+    if (animated && context.mounted) {
+      final choice = await showDialog<String>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: const Text('Animated photo'),
+          content: Text('Animated GIF photos are an SVIP$gifAvatarSvip+ privilege. You can use the first frame as a still photo.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, 'svip'), child: Text('Get SVIP$gifAvatarSvip')),
+            FilledButton(onPressed: () => Navigator.pop(c, 'still'), child: const Text('Use still photo')),
+          ],
+        ),
+      );
+      if (choice == 'svip' && context.mounted) {
+        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SvipScreen()));
+        return false;
+      }
+      if (choice != 'still') return false;
+    }
+    final png = await _stillPng(bytes);
+    if (png == null) return false;
     if (context.mounted) toast(context, 'Uploading photo...');
-    await s.api.post('/users/me/avatar', {'image': 'data:$mime;base64,${base64Encode(bytes)}'});
+    await s.api.post('/users/me/avatar', {'image': 'data:image/png;base64,${base64Encode(png)}'});
     return true;
+  }
+
+  /// First frame, at most 512 px wide, as PNG bytes.
+  Future<Uint8List?> _stillPng(Uint8List bytes) async {
+    final codec = await ui.instantiateImageCodec(bytes, targetWidth: 512);
+    final frame = await codec.getNextFrame();
+    final data = await frame.image.toByteData(format: ui.ImageByteFormat.png);
+    return data?.buffer.asUint8List();
   }
 
   String _imageMime(Uint8List b) {
