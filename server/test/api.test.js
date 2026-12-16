@@ -555,3 +555,114 @@ test('SVIP7+ visit profiles in secret', async () => {
   assert.ok(cat.body.privileges.find((p) => p.key === 'gif_avatar' && p.from === 6));
   assert.ok(cat.body.privileges.find((p) => p.key === 'secret_visits' && p.from === 7));
 });
+
+test('owner control: coins, SVIP, reseller, settings, broadcast bar, banners, ban kicks', async () => {
+  process.env.OWNER_LOGIN = 'owner01';
+  process.env.OWNER_PASSWORD = 'secret-123';
+  const { seedOwner } = await import('../src/routes/panel.js');
+  await seedOwner(ctx.db);
+  const lo = await request(ctx.app).post('/panel/api/login').send({ login: 'owner01', password: 'secret-123' });
+  const OWN = { token: lo.body.token };
+  const U = await guest('Lucky');
+  const c0 = (await api(U).get('/users/me')).body.user.coins;
+  const give = await api(OWN).post(`/panel/api/users/${U.user.sid}/coins`, { amount: 25000, note: 'event' });
+  assert.equal(give.status, 200, JSON.stringify(give.body));
+  assert.equal(give.body.user.coins, c0 + 25000);
+  assert.equal((await api(OWN).post(`/panel/api/users/${U.user.sid}/coins`, { amount: -5000 })).body.user.coins, c0 + 20000);
+  const sv = await api(OWN).post(`/panel/api/users/${U.user.sid}/svip`, { level: 6, days: 30 });
+  assert.equal(sv.body.user.svipLevel, 6);
+  const rs = await api(OWN).post(`/panel/api/users/${U.user.sid}/reseller`, { type: 'private' });
+  assert.equal(rs.body.user.resellerType, 'private');
+  assert.equal((await api(OWN).post(`/panel/api/users/${U.user.sid}/reseller`, { type: 'none' })).body.user.resellerType, null);
+  // non-owner cannot
+  assert.equal((await api(U).post(`/panel/api/users/${U.user.sid}/coins`, { amount: 5 })).status, 403);
+
+  // lucky gifts switch
+  assert.ok(!(await api(U).get('/gifts')).body.gifts.find((g) => g.type === 'lucky'));
+  const st = await api(OWN).patch('/panel/api/settings', { luckyGifts: true, giftBroadcastMin: 50 });
+  assert.equal(st.body.settings.luckyGifts, true);
+  assert.ok((await api(U).get('/gifts')).body.gifts.find((g) => g.type === 'lucky'));
+
+  // announcement bar reaches every connected user
+  const sU = await connect(U);
+  const W = await guest('Watcher');
+  const sW = await connect(W);
+  const notice = once(sW, 'broadcast', (d) => d.kind === 'notice');
+  assert.equal((await api(OWN).post('/panel/api/broadcast', { text: 'Big event tonight at 9' })).status, 200);
+  assert.equal((await notice).text, 'Big event tonight at 9');
+  const big = once(sW, 'broadcast', (d) => d.kind === 'gift');
+  assert.equal((await api(U).post('/gifts/send', { giftId: 'heart', qty: 2, toSids: [W.user.sid] })).status, 200);
+  const b = await big;
+  assert.equal(b.from.sid, U.user.sid);
+  assert.equal(b.coins, 100);
+  await api(OWN).patch('/panel/api/settings', { luckyGifts: false, giftBroadcastMin: 9999 });
+  sU.disconnect();
+
+  // banner upload
+  const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+  const up = await api(OWN).post('/panel/api/banners', { image: `data:image/png;base64,${png}` });
+  assert.equal(up.status, 200, JSON.stringify(up.body));
+  const img = await request(ctx.app).get(up.body.url);
+  assert.equal(img.headers['content-type'], 'image/png');
+  const off = await api(OWN).post('/offers', { title: 'Eid event', subtitle: 'Double gold', badge: 'Eid', colors: '#000000,#ffffff', action: 'recharge', target: '', sort: 50, image: up.body.url });
+  assert.equal(off.status, 200, JSON.stringify(off.body));
+
+  // ban disconnects the user straight away
+  const gone = new Promise((r) => sW.on('disconnect', r));
+  assert.equal((await api(OWN).post(`/panel/api/users/${W.user.sid}/ban`, { banned: true })).status, 200);
+  await gone;
+  assert.equal((await api(W).get('/users/me')).status, 403);
+  await api(OWN).post(`/panel/api/users/${W.user.sid}/ban`, { banned: false });
+});
+
+test('lucky bags: drop, countdown, random grabs add up, no double grab, refund', async () => {
+  const { nextShare, refundExpiredBags } = await import('../src/routes/bags.js');
+  // the split always leaves a coin for everyone and spends it all
+  for (let i = 0; i < 50; i++) {
+    let coins = 1000; let parts = 10; let sum = 0;
+    while (parts > 0) { const s = nextShare(coins, parts); assert.ok(s >= 1); coins -= s; parts -= 1; sum += s; }
+    assert.equal(sum, 1000);
+  }
+  const D = await guest('Dropper');
+  await ctx.db('users').where({ id: D.user.id }).update({ coins: 200000 });
+  const rm = (await api(D).post('/rooms', { title: 'Bag room' })).body.room;
+  const people = [D];
+  for (let i = 0; i < 5; i++) people.push(await guest(`Grab${i}`));
+  const socks = [];
+  for (const who of people) {
+    const s = await connect(who);
+    socks.push(s);
+    const e = await api(who).post(`/rooms/${rm.rid}/enter`);
+    assert.ok((await emit(s, 'room:join', { ticket: e.body.ticket })).ok);
+  }
+  assert.equal((await api(D).post(`/rooms/${rm.rid}/bags`, { coins: 1234, parts: 5 })).status, 400);
+  const newBag = once(socks[1], 'bag:new');
+  const drop = await api(D).post(`/rooms/${rm.rid}/bags`, { coins: 1000, parts: 5 });
+  assert.equal(drop.status, 200, JSON.stringify(drop.body));
+  assert.equal(drop.body.coins, 200000 - 1000);
+  const bag = (await newBag).bag;
+  assert.equal(bag.coins, 1000);
+  assert.equal((await api(people[1]).post(`/rooms/${rm.rid}/bags/${bag.id}/grab`)).status, 400); // countdown
+  await ctx.db('lucky_bags').where({ id: bag.id }).update({ opens_ms: Date.now() - 1 });
+  assert.equal((await api(D).post(`/rooms/${rm.rid}/bags/${bag.id}/grab`)).status, 400); // own bag
+  let sum = 0;
+  for (const who of people.slice(1)) {
+    const g = await api(who).post(`/rooms/${rm.rid}/bags/${bag.id}/grab`);
+    assert.equal(g.status, 200, JSON.stringify(g.body));
+    sum += g.body.coins;
+  }
+  assert.equal(sum, 1000);
+  assert.equal((await api(people[1]).post(`/rooms/${rm.rid}/bags/${bag.id}/grab`)).status, 400);
+  // leftover goes back when the bag expires
+  const b2 = (await api(D).post(`/rooms/${rm.rid}/bags`, { coins: 5000, parts: 10 })).body.bag;
+  await ctx.db('lucky_bags').where({ id: b2.id }).update({ opens_ms: Date.now() - 1 });
+  const g1 = (await api(people[2]).post(`/rooms/${rm.rid}/bags/${b2.id}/grab`)).body.coins;
+  const before = Number((await ctx.db('users').where({ id: D.user.id }).first()).coins);
+  await ctx.db('lucky_bags').where({ id: b2.id }).update({ expires_ms: Date.now() - 1 });
+  await refundExpiredBags(ctx.db, null);
+  await refundExpiredBags(ctx.db, null); // only once
+  const after = Number((await ctx.db('users').where({ id: D.user.id }).first()).coins);
+  assert.equal(after - before, 5000 - g1);
+  const list = await api(people[3]).get(`/rooms/${rm.rid}/bags`);
+  assert.equal(list.body.bags.length, 0);
+});

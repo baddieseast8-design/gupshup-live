@@ -2,7 +2,9 @@ import { Router } from 'express';
 import { z } from 'zod';
 import bcrypt from 'bcryptjs';
 import rateLimit from 'express-rate-limit';
-import { wrap, HttpError, signToken, publicUser, privateUser, uniqueNumber, authRequired } from '../util.js';
+import { wrap, HttpError, signToken, publicUser, privateUser, uniqueNumber, authRequired, changeBalance, isActive } from '../util.js';
+import { getSettings, setSettings, broadcast } from '../settings.js';
+import { sniffImage } from './users.js';
 import { superAdminMonth, monthRange } from '../earnings.js';
 
 // ---------------------------------------------------------------------------
@@ -27,6 +29,19 @@ export async function seedOwner(db) {
   }
   const sid = await uniqueNumber(db, 'users', 'sid', 8);
   await db('users').insert({ sid, name: 'Owner', role: 'owner', phone_panel: login, panel_hash: hash, coins: 0 });
+}
+
+/** Public: banner pictures uploaded from the control room (home slider). */
+export function bannerRoute(db) {
+  const r = Router();
+  r.get('/:id', wrap(async (req, res) => {
+    const b = await db('banner_images').where({ id: Number(req.params.id) }).first();
+    if (!b) throw new HttpError(404, 'Banner not found');
+    res.set('Content-Type', b.mime);
+    res.set('Cache-Control', 'public, max-age=604800, immutable');
+    res.send(Buffer.from(b.data, 'base64'));
+  }));
+  return r;
 }
 
 export default function panelRoutes(db, rt) {
@@ -220,6 +235,101 @@ export default function panelRoutes(db, rt) {
     res.json({ users: rows.map((u) => ({ ...privateUser(u), banned: !!u.banned })) });
   }));
 
+  const userBySid = async (sid) => {
+    const u = await db('users').where({ sid: Number(sid) }).first();
+    if (!u) throw new HttpError(404, 'User not found');
+    return u;
+  };
+  const sysMessage = async (userId, text) => {
+    const owner = await db('users').where({ role: 'owner' }).first();
+    if (!owner) return;
+    const created_ms = Date.now();
+    await db('messages').insert({ from_id: owner.id, to_id: userId, type: 'system', body: text, created_ms });
+    rt?.emitUser?.(userId, 'dm', { from: publicUser(owner), message: { type: 'system', body: text, at: created_ms, mine: false } });
+  };
+  const fresh = async (id) => {
+    const u = await db('users').where({ id }).first();
+    rt?.emitUser?.(id, 'profile:update', { user: publicUser(u) });
+    return { ...privateUser(u), banned: !!u.banned };
+  };
+
+  // give or take coins
+  r.post('/users/:sid/coins', wrap(async (req, res) => {
+    ownerOnly(req);
+    const body = z.object({ amount: z.number().int().min(-1_000_000_000).max(1_000_000_000).refine((n) => n !== 0, 'Amount cannot be 0'), note: z.string().trim().max(120).optional() }).parse(req.body);
+    const u = await userBySid(req.params.sid);
+    await db.transaction((trx) => changeBalance(trx, u.id, 'coins', body.amount, body.amount > 0 ? 'reward' : 'owner_adjust', `owner${body.note ? `: ${body.note}` : ''}`));
+    if (body.amount > 0) await sysMessage(u.id, `You received ${body.amount.toLocaleString('en-US')} coins from the Pizzu team${body.note ? `: ${body.note}` : ''}.`);
+    res.json({ ok: true, user: await fresh(u.id) });
+  }));
+
+  // set an SVIP level for some days (level 0 removes it)
+  r.post('/users/:sid/svip', wrap(async (req, res) => {
+    ownerOnly(req);
+    const body = z.object({ level: z.number().int().min(0).max(8), days: z.number().int().min(1).max(3650).default(30) }).parse(req.body);
+    const u = await userBySid(req.params.sid);
+    if (body.level === 0) {
+      await db('users').where({ id: u.id }).update({ svip_level: 0, svip_until: null });
+    } else {
+      const base = isActive(u.svip_until) && Number(u.svip_level) === body.level ? new Date(u.svip_until).getTime() : Date.now();
+      await db('users').where({ id: u.id }).update({ svip_level: body.level, svip_until: new Date(base + body.days * 86400e3) });
+      await sysMessage(u.id, `You received SVIP${body.level} for ${body.days} days from the Pizzu team.`);
+    }
+    res.json({ ok: true, user: await fresh(u.id) });
+  }));
+
+  // make someone a reseller, or take it away
+  r.post('/users/:sid/reseller', wrap(async (req, res) => {
+    ownerOnly(req);
+    const body = z.object({ type: z.enum(['private', 'public', 'none']), bondUsd: z.number().min(0).max(1_000_000).default(0) }).parse(req.body);
+    const u = await userBySid(req.params.sid);
+    if (body.type === 'none') {
+      await db('users').where({ id: u.id }).update({ reseller_type: null, reseller_suspended: false });
+    } else {
+      await db('users').where({ id: u.id }).update({ reseller_type: body.type, reseller_bond_usd: body.bondUsd, reseller_suspended: false, reseller_cancelled_ms: null });
+      await sysMessage(u.id, `You are now a ${body.type} reseller. Open the Earnings center to sell gold.`);
+    }
+    res.json({ ok: true, user: await fresh(u.id) });
+  }));
+
+  // settings: lucky gifts and what gets announced to everyone
+  r.get('/settings', wrap(async (req, res) => {
+    ownerOnly(req);
+    res.json({ settings: await getSettings(db) });
+  }));
+  r.patch('/settings', wrap(async (req, res) => {
+    ownerOnly(req);
+    const body = z.object({
+      luckyGifts: z.boolean().optional(),
+      giftBroadcastMin: z.number().int().min(1).max(100_000_000).optional(),
+      bagBroadcastMin: z.number().int().min(1).max(100_000_000).optional(),
+      luckyBroadcastX: z.number().int().min(1).max(10_000).optional(),
+    }).parse(req.body);
+    res.json({ settings: await setSettings(db, body) });
+  }));
+
+  // announcement bar for everyone online right now
+  r.post('/broadcast', wrap(async (req, res) => {
+    ownerOnly(req);
+    const body = z.object({ text: z.string().trim().min(2).max(160) }).parse(req.body);
+    broadcast(rt, { kind: 'notice', text: body.text });
+    res.json({ ok: true });
+  }));
+
+  // banner pictures for the home slider
+  r.post('/banners', wrap(async (req, res) => {
+    if (!['owner', 'official'].includes(req.user.role)) throw new HttpError(403, 'Only owner/official');
+    const body = z.object({ image: z.string().max(4_000_000) }).parse(req.body);
+    const m = /^data:(image\/(?:png|jpeg|webp|gif));base64,([A-Za-z0-9+/=]+)$/.exec(body.image);
+    if (!m) throw new HttpError(400, 'Only JPG, PNG, WebP or GIF pictures');
+    const buf = Buffer.from(m[2], 'base64');
+    if (sniffImage(buf) !== m[1].slice(6)) throw new HttpError(400, 'The picture is damaged');
+    if (buf.length > 2.5 * 1024 * 1024) throw new HttpError(400, 'The banner must be under 2.5 MB');
+    const [row] = await db('banner_images').insert({ mime: m[1], data: m[2], created_ms: Date.now() }).returning('id');
+    const id = typeof row === 'object' ? row.id : row;
+    res.json({ ok: true, url: `/banners/${id}` });
+  }));
+
   r.post('/users/:sid/ban', wrap(async (req, res) => {
     ownerOnly(req);
     const body = z.object({ banned: z.boolean() }).parse(req.body);
@@ -227,6 +337,7 @@ export default function panelRoutes(db, rt) {
     if (!u) throw new HttpError(404, 'User not found');
     if (u.role === 'owner') throw new HttpError(400, 'The Owner cannot be banned');
     await db('users').where({ id: u.id }).update({ banned: body.banned });
+    if (body.banned) rt?.disconnectUser?.(u.id);
     res.json({ ok: true });
   }));
 

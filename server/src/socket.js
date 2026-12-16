@@ -14,6 +14,7 @@ export function createRealtime(httpServer, db) {
     isInRoom: (userId, roomId) => !!(presence.get(roomId) && presence.get(roomId).has(userId)),
     emitRoom: (roomId, ev, data) => io.to(`r:${roomId}`).emit(ev, data),
     emitUser: (userId, ev, data) => io.to(`u:${userId}`).emit(ev, data),
+    emitAll: (ev, data) => io.emit(ev, data),
     async micStart(userId, roomId) {
       await db('mic_sessions').where({ user_id: userId }).whereNull('end_ms').update({ end_ms: Date.now() });
       await db('mic_sessions').insert({ user_id: userId, room_id: roomId, start_ms: Date.now() });

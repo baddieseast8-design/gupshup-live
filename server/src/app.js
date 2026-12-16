@@ -19,6 +19,9 @@ import offerRoutes from './routes/offers.js';
 import taskRoutes from './routes/tasks.js';
 import momentRoutes, { momentImageRoute } from './routes/moments.js';
 import { avatarRoute } from './routes/users.js';
+import bagRoutes, { refundExpiredBags } from './routes/bags.js';
+import { bannerRoute } from './routes/panel.js';
+import { resetSettingsCache } from './settings.js';
 import familyRoutes from './routes/family.js';
 import pkRoutes, { makePk } from './routes/pk.js';
 import panelRoutes, { seedOwner } from './routes/panel.js';
@@ -33,6 +36,7 @@ async function defaultSendSms(phone, text) {
 export async function createApp({ db = makeDb(), sendSms = defaultSendSms } = {}) {
   await migrate(db);
   await seedOwner(db);
+  resetSettingsCache();
   const app = express();
   const server = http.createServer(app);
   const rt = createRealtime(server, db);
@@ -43,7 +47,7 @@ export async function createApp({ db = makeDb(), sendSms = defaultSendSms } = {}
   // profile pictures (animated GIFs) need a bigger body than everything else
   const bigJson = express.json({ limit: '4mb' });
   const json = express.json({ limit: '1mb' });
-  app.use((req, res, next) => (req.path === '/users/me/avatar' ? bigJson : json)(req, res, next));
+  app.use((req, res, next) => (req.path === '/users/me/avatar' || req.path === '/panel/api/banners' ? bigJson : json)(req, res, next));
 
   app.get('/health', (_req, res) => res.json({ ok: true }));
   app.use('/auth', authRoutes(db, { sendSms }));
@@ -52,6 +56,7 @@ export async function createApp({ db = makeDb(), sendSms = defaultSendSms } = {}
   app.use('/users', auth, userRoutes(db));
   app.use('/rooms', auth, roomRoutes(db, rt));
   app.use('/rooms', auth, pkRoutes(db, rt));
+  app.use('/rooms', auth, bagRoutes(db, rt));
   app.use('/gifts', auth, giftRoutes(db, rt));
   app.use('/wallet', auth, walletRoutes(db));
   app.use('/svip', auth, svipRoutes(db, rt));
@@ -65,6 +70,7 @@ export async function createApp({ db = makeDb(), sendSms = defaultSendSms } = {}
   app.use('/tasks', auth, taskRoutes(db));
   app.use('/moments', momentImageRoute(db));
   app.use('/avatars', avatarRoute(db));
+  app.use('/banners', bannerRoute(db));
   app.use('/moments', auth, momentRoutes(db, rt));
   app.use('/families', auth, familyRoutes(db, rt));
   app.use('/panel/api', panelRoutes(db, rt));
@@ -79,6 +85,11 @@ export async function createApp({ db = makeDb(), sendSms = defaultSendSms } = {}
     if (status >= 500) console.error(err);
     res.status(status).json({ error: status >= 500 ? 'Server error' : err.message });
   });
+
+  // give back what is left in expired lucky bags
+  const bagTimer = setInterval(() => refundExpiredBags(db, rt).catch((e) => console.error('bag refund', e)), 30_000);
+  bagTimer.unref();
+  server.on('close', () => clearInterval(bagTimer));
 
   return { app, server, db, rt };
 }

@@ -272,6 +272,12 @@ class MeScreen extends StatelessWidget {
       );
 }
 
+const _txnLabels = <String, String>{
+  'recharge': 'Recharge', 'gift_send': 'Gift sent', 'gift_receive': 'Gift received', 'svip': 'SVIP', 'transfer': 'Transfer',
+  'reward': 'Reward', 'lucky_win': 'Lucky gift win', 'welcome': 'Welcome gift', 'store': 'Store', 'bag_send': 'Lucky bag dropped',
+  'bag_grab': 'Lucky bag grabbed', 'bag_refund': 'Lucky bag refund', 'owner_adjust': 'Adjusted by the team', 'checkin': 'Daily check-in', 'task': 'Task reward',
+};
+
 /// Coin packs through Google Play / App Store, plus wallet history.
 class WalletScreen extends StatefulWidget {
   const WalletScreen({super.key});
@@ -347,7 +353,7 @@ class _WalletScreenState extends State<WalletScreen> {
         for (final t in _txns)
           ListTile(
             dense: true,
-            title: Text('${t['type']} · ${t['currency']}'),
+            title: Text('${_txnLabels[t['type']] ?? t['type']} · ${t['currency']}'),
             subtitle: Text((t['ref'] ?? '') as String),
             trailing: Text('${asInt(t['amount']) > 0 ? '+' : ''}${fmt(asInt(t['amount']))}', style: TextStyle(color: asInt(t['amount']) > 0 ? AppColors.teal : AppColors.coral, fontWeight: FontWeight.w700)),
           ),

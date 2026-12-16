@@ -165,7 +165,7 @@ export default function adminRoutes(db, rt) {
       } else {
         await trx('inventory').insert({ user_id: target.id, kind: body.kind === 'car' ? 'ride' : body.kind, item_id: body.itemId || (body.kind === 'car' ? 'rickshaw' : 'rose_vine'), until_ms: Date.now() + body.days * DAY });
       }
-      await trx('messages').insert({ from_id: req.user.id, to_id: target.id, type: 'system', body: `Welcome gift: ${body.kind === 'svip' ? 'SVIP' + body.level : body.kind} (${body.days} din)`, created_ms: Date.now() });
+      await trx('messages').insert({ from_id: req.user.id, to_id: target.id, type: 'system', body: `Welcome gift: ${body.kind === 'svip' ? 'SVIP' + body.level : body.kind} (${body.days} days)`, created_ms: Date.now() });
     });
     rt.emitUser(target.id, 'profile:update', { user: publicUser(await db('users').where({ id: target.id }).first()) });
     res.json({ ok: true, cost, pointsLeft: p.left - cost });

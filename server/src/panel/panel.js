@@ -49,6 +49,7 @@
     salary: { label: 'Salary', owner: true, render: salary },
     users: { label: 'App users', owner: true, render: users },
     offers: { label: 'Home offers', render: offers },
+    broadcast: { label: 'Broadcast & lucky', owner: true, render: broadcastPage },
     settings: { label: 'Password', render: settings },
   };
 
@@ -290,28 +291,132 @@
     view.innerHTML = `
       <form id="userSearch" class="row card"><input name="q" placeholder="Name or SID" style="flex:1"><button class="btn gold">Search</button></form>
       <div class="card" style="margin-top:14px"><div class="table-wrap"><table>
-        <thead><tr><th>User</th><th>Role</th><th>Gold</th><th>SVIP</th><th>Status</th><th></th></tr></thead>
+        <thead><tr><th>User</th><th>Role</th><th>Gold</th><th>SVIP</th><th>Reseller</th><th>Status</th><th></th></tr></thead>
         <tbody id="userRows"></tbody></table></div></div>`;
-    const load = async (q = '') => {
+    let rows = [];
+    let lastQ = '';
+    const load = async (q = lastQ) => {
+      lastQ = q;
       const d = await api(`users?q=${encodeURIComponent(q)}`);
-      $('#userRows').innerHTML = d.users.map((u) => `
+      rows = d.users;
+      $('#userRows').innerHTML = rows.map((u) => `
         <tr>
           <td>${av(u)}${esc(u.name)} <span class="muted small">SID ${u.sid}</span></td>
           <td>${roleName[u.role] || esc(u.role)}</td><td>${fmt(u.coins)}</td><td>${u.svipLevel ? 'SVIP' + u.svipLevel : '—'}</td>
+          <td>${u.resellerType ? esc(u.resellerType) : '—'}</td>
           <td><span class="pill ${u.banned ? 'no' : 'ok'}">${u.banned ? 'Banned' : 'Active'}</span></td>
-          <td>${u.role === 'owner' ? '' : `<button class="link" data-ban="${u.sid}" data-on="${u.banned ? 0 : 1}">${u.banned ? 'Unban' : 'Ban'}</button>`}</td>
-        </tr>`).join('') || '<tr><td colspan="6" class="muted">No users found</td></tr>';
-      view.querySelectorAll('[data-ban]').forEach((b) => b.addEventListener('click', async () => {
-        try { await api(`users/${b.dataset.ban}/ban`, { method: 'POST', body: { banned: b.dataset.on === '1' } }); load(q); } catch (err) { toast(err.message); }
-      }));
+          <td>${u.role === 'owner' ? '' : `<button class="btn gold small" data-manage="${u.sid}">Manage</button>`}</td>
+        </tr>`).join('') || '<tr><td colspan="7" class="muted">No users found</td></tr>';
+      view.querySelectorAll('[data-manage]').forEach((b) => b.addEventListener('click', () => manageUser(rows.find((u) => String(u.sid) === b.dataset.manage), () => load())));
     };
     $('#userSearch').addEventListener('submit', (e) => { e.preventDefault(); load(e.target.q.value.trim()); });
-    await load();
+    await load('');
   }
+
+  /** Pop-up with everything the owner can do to one user. */
+  function manageUser(u, done) {
+    const box = document.createElement('div');
+    box.className = 'modal';
+    const levels = [0, 1, 2, 3, 4, 5, 6, 7, 8].map((l) => `<option value="${l}" ${l === u.svipLevel ? 'selected' : ''}>${l ? 'SVIP' + l : 'No SVIP'}</option>`).join('');
+    box.innerHTML = `
+      <div class="modal-card stack">
+        <div class="row" style="justify-content:space-between"><h3>${av(u)}${esc(u.name)} <span class="muted small">SID ${u.sid}</span></h3><button class="link" data-close>Close</button></div>
+        <p class="muted small">${roleName[u.role] || esc(u.role)} · ${fmt(u.coins)} gold · ${u.svipLevel ? 'SVIP' + u.svipLevel + (u.svipUntil ? ' until ' + esc(u.svipUntil.slice(0, 10)) : '') : 'no SVIP'} · ${u.resellerType ? esc(u.resellerType) + ' reseller' : 'not a reseller'}</p>
+        <form data-f="coins" class="form">
+          <label>Coins (use minus to take away)<input name="amount" type="number" required placeholder="50000"></label>
+          <label>Note (optional)<input name="note" maxlength="120" placeholder="Event prize"></label>
+          <button class="btn gold">Send coins</button>
+        </form>
+        <form data-f="svip" class="form">
+          <label>SVIP level<select name="level">${levels}</select></label>
+          <label>Days<input name="days" type="number" min="1" max="3650" value="30"></label>
+          <button class="btn gold">Set SVIP</button>
+        </form>
+        <form data-f="reseller" class="form">
+          <label>Reseller<select name="type"><option value="none">Not a reseller</option><option value="private" ${u.resellerType === 'private' ? 'selected' : ''}>Private reseller</option><option value="public" ${u.resellerType === 'public' ? 'selected' : ''}>Public reseller</option></select></label>
+          <label>Bond ($)<input name="bondUsd" type="number" min="0" value="0"></label>
+          <button class="btn gold">Save reseller</button>
+        </form>
+        <div class="row" style="justify-content:space-between">
+          <span class="muted small">A ban logs the user out at once and blocks the app.</span>
+          <button class="btn ${u.banned ? 'gold' : 'danger'}" data-ban>${u.banned ? 'Unban ID' : 'Ban ID'}</button>
+        </div>
+      </div>`;
+    document.body.appendChild(box);
+    const close = () => { box.remove(); done(); };
+    box.addEventListener('click', (e) => { if (e.target === box) close(); });
+    box.querySelector('[data-close]').addEventListener('click', close);
+    const send = async (path, body, msg) => {
+      try {
+        const r = await api(`users/${u.sid}/${path}`, { method: 'POST', body });
+        if (r.user) Object.assign(u, r.user);
+        toast(msg);
+        close();
+      } catch (err) { toast(err.message); }
+    };
+    box.querySelectorAll('form').forEach((f) => f.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const v = Object.fromEntries(new FormData(f));
+      if (f.dataset.f === 'coins') {
+        const amount = Number(v.amount);
+        if (!amount) return toast('Enter an amount');
+        if (amount < 0 && !confirm(`Take ${fmt(-amount)} coins from ${u.name}?`)) return;
+        send('coins', { amount, note: v.note || undefined }, amount > 0 ? `${fmt(amount)} coins sent` : `${fmt(-amount)} coins taken`);
+      } else if (f.dataset.f === 'svip') {
+        send('svip', { level: Number(v.level), days: Number(v.days || 30) }, Number(v.level) ? `SVIP${v.level} set` : 'SVIP removed');
+      } else {
+        send('reseller', { type: v.type, bondUsd: Number(v.bondUsd || 0) }, v.type === 'none' ? 'Reseller removed' : 'Reseller saved');
+      }
+    }));
+    box.querySelector('[data-ban]').addEventListener('click', () => {
+      if (!u.banned && !confirm(`Ban ${u.name} (SID ${u.sid})? They are logged out at once.`)) return;
+      send('ban', { banned: !u.banned }, u.banned ? 'ID unbanned' : 'ID banned');
+    });
+  }
+
+  async function broadcastPage(view) {
+    const { settings: st } = await api('settings');
+    view.innerHTML = `
+      <div class="card stack">
+        <h3>Announcement bar</h3>
+        <p class="muted small">Shows at once to everyone who has the app open.</p>
+        <form id="bcForm" class="row"><input name="text" required minlength="2" maxlength="160" placeholder="Big event tonight at 9 in room 123456" style="flex:1"><button class="btn gold">Send to everyone</button></form>
+      </div>
+      <div class="card stack" style="margin-top:14px">
+        <h3>Automatic announcements and lucky gifts</h3>
+        <form id="stForm" class="form">
+          <label>Lucky gifts<select name="luckyGifts"><option value="true" ${st.luckyGifts ? 'selected' : ''}>On</option><option value="false" ${st.luckyGifts ? '' : 'selected'}>Off</option></select></label>
+          <label>Announce gifts worth (coins) or more<input name="giftBroadcastMin" type="number" min="1" value="${st.giftBroadcastMin}"></label>
+          <label>Announce lucky bags of (coins) or more<input name="bagBroadcastMin" type="number" min="1" value="${st.bagBroadcastMin}"></label>
+          <label>Announce lucky wins of (x price) or more<input name="luckyBroadcastX" type="number" min="1" value="${st.luckyBroadcastX}"></label>
+          <button class="btn gold">Save</button>
+        </form>
+        <p class="muted small">Lucky gifts pay out at random, which app stores and some countries treat as gambling. Check the rules where you publish before turning them on.</p>
+      </div>`;
+    $('#bcForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try { await api('broadcast', { method: 'POST', body: { text: e.target.text.value.trim() } }); toast('Sent to everyone online'); e.target.reset(); } catch (err) { toast(err.message); }
+    });
+    $('#stForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const v = Object.fromEntries(new FormData(e.target));
+      const body = { luckyGifts: v.luckyGifts === 'true', giftBroadcastMin: Number(v.giftBroadcastMin), bagBroadcastMin: Number(v.bagBroadcastMin), luckyBroadcastX: Number(v.luckyBroadcastX) };
+      try { await api('settings', { method: 'PATCH', body }); toast('Saved'); } catch (err) { toast(err.message); }
+    });
+  }
+
+  /** Reads a picked picture file as a data URL. */
+  const readFile = (file) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); });
+  const uploadBanner = async (file) => {
+    if (file.size > 2.5 * 1024 * 1024) throw new Error('The banner must be under 2.5 MB');
+    const { url } = await api('banners', { method: 'POST', body: { image: await readFile(file) } });
+    return url;
+  };
 
   async function offers(view) {
     const d = await api('/offers/all');
     const card = (o) => {
+      if (o.image && (o.image.startsWith('/') || o.image.startsWith('http'))) return `<img class="banner-prev" src="${esc(o.image)}" alt="">`;
       const [a, b] = String(o.colors || '#6D3FE0,#E5487D').split(',');
       return `<div class="offer" style="background:linear-gradient(135deg,${esc(a)},${esc(b)})"><div><b>${esc(o.title)}</b>${esc(o.subtitle)}</div>${o.badge ? `<div class="bdg">${esc(o.badge)}</div>` : ''}</div>`;
     };
@@ -322,10 +427,11 @@
           <label>Title<input name="title" required maxlength="60"></label>
           <label>Subtitle<input name="subtitle" maxlength="90"></label>
           <label>Badge<input name="badge" maxlength="12" placeholder="-40%"></label>
+          <label>Banner picture (1080 × 420)<input name="file" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label>
           <label>Color 1<input name="c1" type="color" value="#6D3FE0"></label>
           <label>Color 2<input name="c2" type="color" value="#E5487D"></label>
           <label>What opens on tap<select name="action">
-            <option value="recharge">Recharge</option><option value="bundle">Bundle</option><option value="store">Store</option><option value="svip">SVIP</option><option value="none">Nothing</option>
+            <option value="recharge">Recharge</option><option value="bundle">Bundle</option><option value="store">Store</option><option value="svip">SVIP</option><option value="family">Family</option><option value="tasks">Daily rewards</option><option value="none">Nothing</option>
           </select></label>
           <label>Target<input name="target" placeholder="bundle_royal_week / frame / ride"></label>
           <label>Order<input name="sort" type="number" value="10"></label>
@@ -338,6 +444,7 @@
           <div class="row">
             <span class="pill ${o.active ? 'ok' : 'no'}">${o.active ? 'Running' : 'Off'}</span>
             <button class="link" data-toggle="${o.id}" data-on="${o.active ? 0 : 1}">${o.active ? 'Turn off' : 'Turn on'}</button>
+            <label class="link">Change picture<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-pic="${o.id}" hidden></label>
             <button class="link" data-del="${o.id}">Remove</button>
           </div>
         </div>`).join('')}
@@ -346,10 +453,18 @@
       e.preventDefault();
       const f = Object.fromEntries(new FormData(e.target));
       const body = { title: f.title, subtitle: f.subtitle, badge: f.badge, colors: `${f.c1.toUpperCase()},${f.c2.toUpperCase()}`, action: f.action, target: f.target, sort: Number(f.sort || 0) };
-      try { await api('/offers', { method: 'POST', body }); toast('Offer added'); route(); } catch (err) { toast(err.message); }
+      try {
+        if (f.file && f.file.size) body.image = await uploadBanner(f.file);
+        await api('/offers', { method: 'POST', body }); toast('Offer added'); route();
+      } catch (err) { toast(err.message); }
     });
     view.querySelectorAll('[data-toggle]').forEach((b) => b.addEventListener('click', async () => {
       try { await api(`/offers/${b.dataset.toggle}`, { method: 'PATCH', body: { active: b.dataset.on === '1' } }); route(); } catch (err) { toast(err.message); }
+    }));
+    view.querySelectorAll('[data-pic]').forEach((inp) => inp.addEventListener('change', async () => {
+      const file = inp.files && inp.files[0];
+      if (!file) return;
+      try { const image = await uploadBanner(file); await api(`/offers/${inp.dataset.pic}`, { method: 'PATCH', body: { image } }); toast('Picture changed'); route(); } catch (err) { toast(err.message); }
     }));
     view.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', async () => {
       if (!confirm('Delete this offer?')) return;

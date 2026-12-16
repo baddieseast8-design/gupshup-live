@@ -6,11 +6,15 @@ import 'state/session.dart';
 import 'theme.dart';
 import 'screens/login_screen.dart';
 import 'screens/shell.dart';
+import 'widgets/broadcast_bar.dart';
+
+final appNavigator = GlobalKey<NavigatorState>();
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   final session = Session()..restore();
   Billing.instance.start(session);
+  openRoomFromBar = (ctx, rid) => openRoom(ctx, rid);
   runApp(MultiProvider(
     providers: [
       ChangeNotifierProvider.value(value: session),
@@ -27,6 +31,9 @@ class GupshupApp extends StatelessWidget {
     return MaterialApp(
       title: 'Pizzu Voice Chat',
       debugShowCheckedModeBanner: false,
+      navigatorKey: appNavigator,
+      // the announcement bar floats above every screen
+      builder: (context, child) => BroadcastHost(navigator: appNavigator, child: child ?? const SizedBox()),
       scaffoldMessengerKey: Billing.instance.messenger,
       theme: buildTheme(),
       home: Consumer<Session>(

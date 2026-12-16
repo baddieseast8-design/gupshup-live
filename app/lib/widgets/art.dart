@@ -1,3 +1,4 @@
+import '../config.dart';
 import 'package:flutter/material.dart';
 
 /// Artwork by key. Real photo cut-outs (assets/real, from Pixabay and Pexels
@@ -72,8 +73,10 @@ class GemIcon extends StatelessWidget {
 
 /// A bundled banner (assets/banners/<name>.webp) or a remote one (https URL).
 Widget bannerImage(String name, {BoxFit fit = BoxFit.cover}) {
-  if (name.startsWith('http')) {
-    return Image.network(name, fit: fit, errorBuilder: (_, __, ___) => const SizedBox());
+  if (name.startsWith('http') || name.startsWith('/')) {
+    // banners uploaded in the control room come back as /banners/<id>
+    final url = name.startsWith('/') ? '$apiUrl$name' : name;
+    return Image.network(url, fit: fit, errorBuilder: (_, __, ___) => const SizedBox());
   }
   return Image.asset('assets/banners/$name.webp', fit: fit, errorBuilder: (_, __, ___) => const SizedBox());
 }

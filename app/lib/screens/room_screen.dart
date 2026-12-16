@@ -1,3 +1,4 @@
+import '../widgets/lucky_bag.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../models.dart';
@@ -199,33 +200,23 @@ class _RoomScreenState extends State<RoomScreen> {
                   tooltip: 'Gift',
                   onTap: () => showGiftSheet(context, c),
                 ),
-                if (room['diceOn'] == true)
-                  _RoundBtn(
-                    icon: Icons.casino,
-                    color: const Color(0xFF2563EB),
-                    tooltip: 'Dice',
-                    onTap: () async {
-                      final e = await c.rollDice();
-                      if (e != null && context.mounted) toast(context, e);
-                    },
-                  ),
-                if (c.isAdmin)
-                  _RoundBtn(
-                    icon: Icons.sports_kabaddi,
-                    color: c.pkRunning ? const Color(0xFFDC2626) : const Color(0xFF7C3AED),
-                    tooltip: 'PK battle',
-                    onTap: () => _pkMenu(context, c),
-                  ),
-                if (c.isAdmin)
+                _RoundBtn(
+                  icon: Icons.redeem,
+                  color: const Color(0xFFDC2626),
+                  tooltip: 'Lucky bag',
+                  onTap: () => showLuckyBagSheet(context, c),
+                ),
+                if (room['diceOn'] == true || c.isAdmin)
                   _RoundBtn(
                     icon: Icons.grid_view_rounded,
-                    color: Colors.white12,
-                    tooltip: 'Room settings',
-                    onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RoomSettingsScreen())),
+                    color: c.pkRunning ? const Color(0xFFDC2626) : Colors.white12,
+                    tooltip: 'More',
+                    onTap: () => _moreMenu(context, c, room),
                   ),
               ]),
             ),
           ]),
+          Positioned(right: 10, bottom: 160, child: LuckyBagStack(controller: c)),
           Positioned.fill(child: RoomFxLayer(controller: c)),
           if (c.pkResult != null) Positioned.fill(child: PkResultOverlay(result: c.pkResult!)),
           if (c.victory != null || c.giftBanner != null)
@@ -263,6 +254,30 @@ class _RoomScreenState extends State<RoomScreen> {
       ),
       child: seat,
     );
+  }
+
+  /// Dice, PK battle and room settings, in one sheet so the bar stays short.
+  Future<void> _moreMenu(BuildContext context, RoomController c, Map<String, dynamic> room) async {
+    final pick = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: AppColors.surface,
+      builder: (sheet) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          if (room['diceOn'] == true) ListTile(leading: const Icon(Icons.casino, color: Color(0xFF60A5FA)), title: const Text('Roll the dice'), onTap: () => Navigator.pop(sheet, 'dice')),
+          if (c.isAdmin) ListTile(leading: const Icon(Icons.sports_kabaddi, color: Color(0xFFF87171)), title: Text(c.pkRunning ? 'PK battle (running)' : 'PK battle'), onTap: () => Navigator.pop(sheet, 'pk')),
+          if (c.isAdmin) ListTile(leading: const Icon(Icons.tune, color: AppColors.zari), title: const Text('Room settings'), onTap: () => Navigator.pop(sheet, 'settings')),
+        ]),
+      ),
+    );
+    if (!context.mounted || pick == null) return;
+    if (pick == 'dice') {
+      final e = await c.rollDice();
+      if (e != null && context.mounted) toast(context, e);
+    } else if (pick == 'pk') {
+      _pkMenu(context, c);
+    } else if (pick == 'settings') {
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RoomSettingsScreen()));
+    }
   }
 
   void _pkMenu(BuildContext context, RoomController c) {
@@ -548,7 +563,13 @@ class _RoundBtn extends StatelessWidget {
         child: Material(
           color: color,
           shape: const CircleBorder(),
-          child: IconButton(tooltip: tooltip, icon: Icon(icon, size: 22), onPressed: onTap),
+          child: IconButton(
+            tooltip: tooltip,
+            icon: Icon(icon, size: 21),
+            onPressed: onTap,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints.tightFor(width: 42, height: 42),
+          ),
         ),
       );
 }

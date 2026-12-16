@@ -290,6 +290,39 @@ export async function addColumns(db) {
   // first frame of an animated photo, shown once the owner is no longer SVIP6+
   await add('user_avatars', 'still_mime', (t) => t.string('still_mime', 20));
   await add('user_avatars', 'still_data', (t) => t.text('still_data'));
+  // owner settings (lucky gifts on/off, broadcast limits)
+  await mk('app_settings', (t) => {
+    t.string('key', 40).primary();
+    t.text('value').notNullable();
+  });
+  // lucky bags dropped in rooms
+  await mk('lucky_bags', (t) => {
+    t.increments('id');
+    t.integer('room_id').notNullable().index();
+    t.integer('sender_id').notNullable();
+    t.bigInteger('total_coins').notNullable();
+    t.integer('parts').notNullable();
+    t.bigInteger('remaining_coins').notNullable();
+    t.integer('remaining_parts').notNullable();
+    t.bigInteger('created_ms').notNullable();
+    t.bigInteger('opens_ms').notNullable();
+    t.bigInteger('expires_ms').notNullable().index();
+    t.boolean('settled').notNullable().defaultTo(false);
+  });
+  await mk('lucky_bag_grabs', (t) => {
+    t.integer('bag_id').notNullable();
+    t.integer('user_id').notNullable();
+    t.bigInteger('coins').notNullable();
+    t.bigInteger('created_ms').notNullable();
+    t.primary(['bag_id', 'user_id']);
+  });
+  // banner pictures uploaded from the control room, served by /banners/:id
+  await mk('banner_images', (t) => {
+    t.increments('id');
+    t.string('mime', 20).notNullable();
+    t.text('data').notNullable();
+    t.bigInteger('created_ms').notNullable();
+  });
   // families
   await mk('families', (t) => {
     t.increments('id');

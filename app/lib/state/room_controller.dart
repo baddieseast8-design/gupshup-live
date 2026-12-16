@@ -63,6 +63,11 @@ class RoomController extends ChangeNotifier {
   Timer? _pkResultTimer;
   bool get pkRunning => pk != null && pk!['running'] == true;
 
+  /// lucky bags waiting to be grabbed in this room
+  final List<LuckyBag> bags = [];
+  List<int> bagCoins = const [1000, 5000, 10000, 50000, 100000];
+  List<int> bagParts = const [5, 10, 20, 50];
+
   /// seats 1-7 play for red, 8-14 for blue; seat 0 (host) is neutral
   static String? teamOfSeat(int no) => no >= 1 && no <= 7 ? 'red' : no >= 8 && no <= 14 ? 'blue' : null;
 
@@ -96,6 +101,7 @@ class RoomController extends ChangeNotifier {
         final p = await session.api.get('/rooms/$rid/pk');
         pk = p['pk'] == null ? null : Map<String, dynamic>.from(p['pk'] as Map);
       } catch (_) {}
+      await _loadBags();
       _add(RoomLine('system', 'Welcome everyone! Be respectful. Abuse, violence and scams are not allowed.'));
       final ann = (room['announcement'] ?? '') as String;
       if (ann.isNotEmpty) _add(RoomLine('announcement', ann));
@@ -131,6 +137,46 @@ class RoomController extends ChangeNotifier {
     if (ack['ok'] != true) throw Exception(ack['error'] ?? 'Could not join the room');
     online = asInt(ack['online']);
     _setSeats(ack['seats']);
+  }
+
+  Future<void> _loadBags() async {
+    try {
+      final b = await session.api.get('/rooms/$rid/bags');
+      bags
+        ..clear()
+        ..addAll((b['bags'] as List).map((e) => LuckyBag.fromJson(Map<String, dynamic>.from(e as Map))));
+      bagCoins = (b['coins'] as List).map(asInt).toList();
+      bagParts = (b['parts'] as List).map(asInt).toList();
+    } catch (_) {}
+  }
+
+  /// Drop a lucky bag. Returns an error text, or null when it worked.
+  Future<String?> dropBag(int coins, int parts) async {
+    try {
+      final r = await session.api.post('/rooms/$rid/bags', {'coins': coins, 'parts': parts});
+      session.setCoins(asInt(r['coins']));
+      return null;
+    } catch (e) {
+      return e.toString();
+    }
+  }
+
+  /// Grab a share of a lucky bag. Returns (coins won, error).
+  Future<(int, String?)> grabBag(LuckyBag b) async {
+    try {
+      final r = await session.api.post('/rooms/$rid/bags/${b.id}/grab');
+      b.grabbed = true;
+      session.setCoins(asInt(r['balance']));
+      notifyListeners();
+      return (asInt(r['coins']), null);
+    } catch (e) {
+      final msg = e.toString();
+      if (msg.contains('already') || msg.contains('empty') || msg.contains('expired')) {
+        b.grabbed = true;
+        notifyListeners();
+      }
+      return (0, msg);
+    }
   }
 
   void _setSeats(dynamic raw) {
@@ -204,6 +250,28 @@ class RoomController extends ChangeNotifier {
         final gift = Map<String, dynamic>.from(m['gift'] as Map);
         _add(RoomLine('gift', 'sent ${gift['name']} x${m['qty']} to ${to.name}', user: from));
         fx.add(RoomFx.gift(from: from, to: to, giftId: gift['id'] as String, giftName: gift['name'] as String, price: asInt(gift['price']), qty: asInt(m['qty'])));
+        notifyListeners();
+      }),
+      rt.on('bag:new', (d) {
+        final b = LuckyBag.fromJson(Map<String, dynamic>.from((d as Map)['bag'] as Map));
+        if (!bags.any((x) => x.id == b.id)) bags.add(b);
+        _add(RoomLine('gift', 'dropped a ${fmtCoins(b.coins)} coin lucky bag for ${b.parts} people', user: b.from));
+        notifyListeners();
+      }),
+      rt.on('bag:grab', (d) {
+        final m = Map<String, dynamic>.from(d as Map);
+        final id = asInt(m['id']);
+        for (final b in bags) {
+          if (b.id == id) b.left = asInt(m['left']);
+        }
+        final u = AppUser.fromJson(Map<String, dynamic>.from(m['user'] as Map));
+        final from = AppUser.fromJson(Map<String, dynamic>.from(m['from'] as Map));
+        _add(RoomLine('gift', 'grabbed ${fmtCoins(asInt(m['coins']))} coins from the lucky bag of ${from.name}', user: u));
+        notifyListeners();
+      }),
+      rt.on('bag:done', (d) {
+        final id = asInt((d as Map)['id']);
+        bags.removeWhere((b) => b.id == id);
         notifyListeners();
       }),
       rt.on('lucky:victory', (d) {
@@ -376,6 +444,7 @@ class RoomController extends ChangeNotifier {
     _pkResultTimer?.cancel();
     pk = null;
     pkResult = null;
+    bags.clear();
     if (roomId != null) {
       await session.rt.request('room:leave', {'roomId': roomId});
     }
@@ -394,4 +463,38 @@ class RoomController extends ChangeNotifier {
     _broadcaster = false;
     notifyListeners();
   }
+}
+
+
+/// A lucky bag dropped in the room.
+class LuckyBag {
+  LuckyBag({required this.id, required this.from, required this.coins, required this.parts, required this.left, required this.opensAt, required this.expiresAt, this.grabbed = false});
+  factory LuckyBag.fromJson(Map<String, dynamic> j) => LuckyBag(
+        id: asInt(j['id']),
+        from: AppUser.fromJson(Map<String, dynamic>.from(j['from'] as Map)),
+        coins: asInt(j['coins']),
+        parts: asInt(j['parts']),
+        left: asInt(j['left']),
+        opensAt: asInt(j['opensAt']),
+        expiresAt: asInt(j['expiresAt']),
+        grabbed: j['grabbed'] == true,
+      );
+  final int id;
+  final AppUser from;
+  final int coins;
+  final int parts;
+  int left;
+  final int opensAt;
+  final int expiresAt;
+  bool grabbed;
+}
+
+String fmtCoins(int n) {
+  final s = n.toString();
+  final b = StringBuffer();
+  for (var i = 0; i < s.length; i++) {
+    if (i > 0 && (s.length - i) % 3 == 0) b.write(',');
+    b.write(s[i]);
+  }
+  return b.toString();
 }

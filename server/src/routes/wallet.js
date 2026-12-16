@@ -5,6 +5,7 @@ import { wrap, HttpError, changeBalance, publicUser, privateUser, isActive } fro
 import { diamondsForCoins } from '../policy.js';
 import { verifyPlayPurchase } from '../play.js';
 import { grantItem } from './store.js';
+import { getSettings, broadcast } from '../settings.js';
 
 const DAY = 86400e3;
 
@@ -19,7 +20,10 @@ function luckyMultiplier() {
 export function giftRoutes(db, rt) {
   const r = Router();
 
-  r.get('/', (_req, res) => res.json({ gifts: GIFTS.filter((g) => g.type !== 'lucky' || env.luckyGiftsEnabled) }));
+  r.get('/', wrap(async (_req, res) => {
+    const s = await getSettings(db);
+    res.json({ gifts: GIFTS.filter((g) => g.type !== 'lucky' || s.luckyGifts) });
+  }));
 
   r.post('/send', wrap(async (req, res) => {
     const body = z.object({
@@ -29,7 +33,8 @@ export function giftRoutes(db, rt) {
       rid: z.number().int().optional(),
     }).parse(req.body);
     const gift = GIFTS.find((g) => g.id === body.giftId);
-    if (!gift || (gift.type === 'lucky' && !env.luckyGiftsEnabled)) throw new HttpError(400, 'Gift not found');
+    const settings = await getSettings(db);
+    if (!gift || (gift.type === 'lucky' && !settings.luckyGifts)) throw new HttpError(400, 'Gift not found');
     const receivers = await db('users').whereIn('sid', body.toSids);
     if (receivers.length !== new Set(body.toSids).size) throw new HttpError(404, 'Receiver not found');
     if (receivers.some((u) => u.id === req.user.id)) throw new HttpError(400, 'You cannot send a gift to yourself');
@@ -65,12 +70,21 @@ export function giftRoutes(db, rt) {
       const seats = await db('room_seats').where({ room_id: room.id }).whereIn('user_id', receivers.map((u) => u.id));
       rt.pk.gift(room.id, req.user, receivers, per, new Map(seats.map((s) => [s.user_id, s.seat_no])));
     }
+    const sender = publicUser(req.user);
+    const where = room ? { rid: Number(room.rid), title: room.title } : null;
     if (room) {
-      const sender = publicUser(req.user);
       for (const x of results) {
         rt.emitRoom(room.id, 'gift', { from: sender, to: x.to, gift, qty: body.qty, win: x.win });
         if (x.win >= gift.price * 50) rt.emitRoom(room.id, 'lucky:victory', { user: sender, win: x.win });
       }
+    }
+    // tell everyone in the app about big gifts and big lucky wins
+    if (total >= settings.giftBroadcastMin) {
+      broadcast(rt, { kind: 'gift', from: sender, to: results[0].to, toCount: results.length, gift: { id: gift.id, name: gift.name }, qty: body.qty, coins: total, room: where });
+    }
+    const bestWin = Math.max(0, ...results.map((x) => x.win));
+    if (gift.type === 'lucky' && bestWin > 0 && bestWin >= gift.price * body.qty * settings.luckyBroadcastX) {
+      broadcast(rt, { kind: 'lucky', from: sender, gift: { id: gift.id, name: gift.name }, coins: bestWin, room: where });
     }
     res.json({ ok: true, coins: balance, results });
   }));
