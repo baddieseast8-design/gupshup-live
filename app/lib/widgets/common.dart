@@ -1,3 +1,4 @@
+import '../config.dart';
 import 'package:flutter/material.dart';
 import '../models.dart';
 import '../theme.dart';
@@ -21,7 +22,9 @@ class Avatar extends StatelessWidget {
     );
     if (u?.avatar != null) {
       final fallback = child;
-      child = Image.network(u!.avatar!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => fallback);
+      // uploaded pictures come back as /avatars/<sid>; GIFs play on their own
+      final url = u!.avatar!.startsWith('/') ? '$apiUrl${u.avatar}' : u.avatar!;
+      child = Image.network(url, fit: BoxFit.cover, gaplessPlayback: true, errorBuilder: (_, __, ___) => fallback);
     }
     return Container(
       width: size,
@@ -124,12 +127,15 @@ class FramedAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final a = Avatar(user: user, size: size);
-    if (user.frame != null && frameLooks.containsKey(user.frame)) {
+    // a bought frame first, then the room's owner/supervisor frame, then the job frame
+    final frame = [user.frame, roomRoleFrame(user.roomRole), user.roleFrame].firstWhere(hasFrameArt, orElse: () => null);
+    if (frame != null) {
       // keep the same footprint as the SVIP ring so layouts don't jump
+      final o = DecorFrame.outer(size, frame);
       return SizedBox(
         width: size + 8,
         height: size + 8,
-        child: OverflowBox(maxWidth: DecorFrame.outer(size), maxHeight: DecorFrame.outer(size), child: DecorFrame(frameId: user.frame!, size: size, child: a)),
+        child: OverflowBox(maxWidth: o, maxHeight: o, child: DecorFrame(frameId: frame, size: size, child: a)),
       );
     }
     if (user.svipLevel <= 0 && !user.queen) return a;

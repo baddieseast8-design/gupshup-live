@@ -91,7 +91,26 @@ export const FRAMES = [
   { id: 'peacock', name: 'Shahi mor', price: 260000 },
   { id: 'phoenix', name: 'Qaqnus ke par', price: 400000 },
   { id: 'galaxy', name: 'Kehkashan', price: 650000 },
+  // animated picture frames (app: assets/frames/<id>.webp)
+  { id: 'f_gulab', name: 'Gulab ka haar', price: 120000, animated: true },
+  { id: 'f_dil', name: 'Dil ki dhadkan', price: 150000, animated: true },
+  { id: 'f_sitare', name: 'Sitaron ka jhoomar', price: 200000, animated: true },
+  { id: 'f_heera', name: 'Heeron ka taj', price: 350000, animated: true },
+  { id: 'f_azdaha', name: 'Sone ka azdaha', price: 800000, animated: true },
 ];
+
+// Animated frames that come with a job. Shown when no bought frame is worn.
+export const ROLE_FRAMES = {
+  owner: 'role_official',
+  official: 'role_official',
+  superadmin: 'role_superadmin',
+  manager: 'role_manager',
+  bd: 'role_bd',
+  agency: 'role_agency',
+  host: 'role_host',
+};
+// Inside a room: the owner and the room's admins (supervisors).
+export const ROOM_ROLE_FRAMES = { owner: 'role_room_owner', admin: 'role_room_admin' };
 export const RIDES = [
   { id: 'rickshaw', name: 'Rangeela rickshaw', price: 40000 },
   { id: 'bike', name: 'Sports bike', price: 70000 },

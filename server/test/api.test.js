@@ -461,3 +461,58 @@ test('room PK: gifts to red/blue seats score for their team', async () => {
   assert.equal(end.body.pk.winner, 'red');
   assert.equal(end.body.pk.running, false);
 });
+
+test('profile picture: animated gif upload, public url, role and room frames', async () => {
+  const H = await guest('GifHost');
+  const gif = 'R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+  const up = await api(H).post('/users/me/avatar', { image: `data:image/gif;base64,${gif}` });
+  assert.equal(up.status, 200, JSON.stringify(up.body));
+  assert.match(up.body.user.avatar, /^\/avatars\/\d+\?v=\d+$/);
+  assert.equal(up.body.animated, true);
+  const pic = await request(ctx.app).get(up.body.user.avatar).buffer(true).parse((res, cb) => {
+    const chunks = [];
+    res.on('data', (c) => chunks.push(c));
+    res.on('end', () => cb(null, Buffer.concat(chunks)));
+  });
+  assert.equal(pic.status, 200);
+  assert.equal(pic.headers['content-type'], 'image/gif');
+  assert.equal(pic.body.toString('ascii', 0, 4), 'GIF8');
+  // the label has to match the bytes, and junk is refused
+  assert.equal((await api(H).post('/users/me/avatar', { image: `data:image/png;base64,${gif}` })).status, 400);
+  assert.equal((await api(H).post('/users/me/avatar', { image: 'data:image/gif;base64,aGVsbG8gd29ybGQgaGVsbG8=' })).status, 400);
+  assert.equal((await api(H).post('/users/me/avatar', { image: `data:image/gif;base64,${'A'.repeat(2_900_000)}` })).status, 400);
+
+  // job frames
+  assert.equal((await api(H).get('/users/me')).body.user.roleFrame, null);
+  await ctx.db('users').where({ id: H.user.id }).update({ role: 'host' });
+  assert.equal((await api(H).get('/users/me')).body.user.roleFrame, 'role_host');
+
+  // room owner and supervisor frames on seats
+  const O = await guest('FrameOwner');
+  const K = await guest('FrameAdmin');
+  const rm = (await api(O).post('/rooms', { title: 'Frame room' })).body.room;
+  assert.equal((await api(O).post(`/rooms/${rm.rid}/admins`, { sid: K.user.sid })).status, 200);
+  for (const [who, seat] of [[O, 1], [K, 2], [H, 3]]) {
+    const s = await connect(who);
+    const e = await api(who).post(`/rooms/${rm.rid}/enter`);
+    assert.ok((await emit(s, 'room:join', { ticket: e.body.ticket })).ok);
+    assert.equal((await api(who).post(`/rooms/${rm.rid}/seats/${seat}/take`)).status, 200);
+  }
+  const seats = (await api(H).get(`/rooms/${rm.rid}`)).body.seats;
+  assert.equal(seats[0].user.roomRole, 'owner');
+  assert.equal(seats[1].user.roomRole, 'admin');
+  assert.equal(seats[2].user.roomRole, null);
+  assert.equal(seats[2].user.roleFrame, 'role_host');
+
+  // animated frames are in the shop
+  const cat = await api(H).get('/store');
+  assert.ok(cat.body.frames.find((f) => f.id === 'f_azdaha' && f.animated));
+  await ctx.db('users').where({ id: H.user.id }).update({ coins: 500000 });
+  const buy = await api(H).post('/store/buy', { kind: 'frame', itemId: 'f_gulab', days: 7 });
+  assert.equal(buy.status, 200, JSON.stringify(buy.body));
+  assert.equal(buy.body.user.frame, 'f_gulab');
+
+  const del = await request(ctx.app).delete('/users/me/avatar').set('Authorization', `Bearer ${H.token}`);
+  assert.equal(del.body.user.avatar, null);
+  assert.equal((await request(ctx.app).get(up.body.user.avatar)).status, 404);
+});

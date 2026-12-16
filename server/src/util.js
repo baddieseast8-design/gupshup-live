@@ -1,5 +1,5 @@
 import jwt from 'jsonwebtoken';
-import { env, levelFromExp, SVIP_RIDES, QUEEN_RIDE } from './config.js';
+import { env, levelFromExp, SVIP_RIDES, QUEEN_RIDE, ROLE_FRAMES } from './config.js';
 
 export class HttpError extends Error {
   constructor(status, message) {
@@ -87,6 +87,7 @@ export function publicUser(u) {
     svipUntil: svipActive ? new Date(u.svip_until).toISOString() : null,
     queen: isActive(u.queen_until),
     ...decor(u, svipActive),
+    roleFrame: ROLE_FRAMES[u.role] || null,
     family: u.family_id ? { badge: u.family_badge || '', role: u.family_role || 'member' } : null,
   };
 }

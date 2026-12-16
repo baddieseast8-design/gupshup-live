@@ -280,6 +280,13 @@ export async function addColumns(db) {
     t.string('text', 300).notNullable();
     t.bigInteger('created_ms').notNullable();
   });
+  // uploaded profile pictures (jpeg / png / animated gif / webp), served by /avatars/:sid
+  await mk('user_avatars', (t) => {
+    t.integer('user_id').primary();
+    t.string('mime', 20).notNullable();
+    t.text('data').notNullable(); // base64
+    t.bigInteger('updated_ms').notNullable();
+  });
   // families
   await mk('families', (t) => {
     t.increments('id');

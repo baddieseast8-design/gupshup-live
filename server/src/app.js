@@ -18,6 +18,7 @@ import storeRoutes from './routes/store.js';
 import offerRoutes from './routes/offers.js';
 import taskRoutes from './routes/tasks.js';
 import momentRoutes, { momentImageRoute } from './routes/moments.js';
+import { avatarRoute } from './routes/users.js';
 import familyRoutes from './routes/family.js';
 import pkRoutes, { makePk } from './routes/pk.js';
 import panelRoutes, { seedOwner } from './routes/panel.js';
@@ -39,7 +40,10 @@ export async function createApp({ db = makeDb(), sendSms = defaultSendSms } = {}
 
   app.use(helmet());
   app.use(cors());
-  app.use(express.json({ limit: '1mb' }));
+  // profile pictures (animated GIFs) need a bigger body than everything else
+  const bigJson = express.json({ limit: '3mb' });
+  const json = express.json({ limit: '1mb' });
+  app.use((req, res, next) => (req.path === '/users/me/avatar' ? bigJson : json)(req, res, next));
 
   app.get('/health', (_req, res) => res.json({ ok: true }));
   app.use('/auth', authRoutes(db, { sendSms }));
@@ -60,6 +64,7 @@ export async function createApp({ db = makeDb(), sendSms = defaultSendSms } = {}
   app.use('/offers', auth, offerRoutes(db));
   app.use('/tasks', auth, taskRoutes(db));
   app.use('/moments', momentImageRoute(db));
+  app.use('/avatars', avatarRoute(db));
   app.use('/moments', auth, momentRoutes(db, rt));
   app.use('/families', auth, familyRoutes(db, rt));
   app.use('/panel/api', panelRoutes(db, rt));

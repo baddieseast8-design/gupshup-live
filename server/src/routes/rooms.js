@@ -16,11 +16,17 @@ export async function loadSeats(db, roomId) {
     .where('s.room_id', roomId)
     .orderBy('s.seat_no')
     .select('s.seat_no', 's.locked', 's.muted', 's.user_id', 'u.sid', 'u.name', 'u.avatar', 'u.svip_level', 'u.svip_until', 'u.queen_until', 'u.wealth_exp', 'u.charm_exp', 'u.role', 'u.country', 'u.gender', 'u.bio', 'u.id', 'u.frame_id', 'u.frame_until', 'u.ride_id', 'u.ride_until', 'u.family_id', 'u.family_role', 'u.family_badge');
+  const room = await db('rooms').where({ id: roomId }).first('owner_id');
+  const seated = rows.filter((r) => r.user_id).map((r) => r.user_id);
+  const admins = new Set(seated.length
+    ? (await db('room_admins').where({ room_id: roomId }).whereIn('user_id', seated)).map((a) => a.user_id)
+    : []);
+  const roomRole = (id) => (room && id === room.owner_id ? 'owner' : admins.has(id) ? 'admin' : null);
   return rows.map((r) => ({
     no: r.seat_no,
     locked: !!r.locked,
     muted: !!r.muted,
-    user: r.user_id ? publicUser({ ...r, id: r.user_id }) : null,
+    user: r.user_id ? { ...publicUser({ ...r, id: r.user_id }), roomRole: roomRole(r.user_id) } : null,
   }));
 }
 

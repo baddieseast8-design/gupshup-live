@@ -22,6 +22,10 @@ class AppUser {
   /// family badge text and role (leader / elder / member), null if not in a family
   final String? familyBadge;
   final String? familyRole;
+  /// animated frame that comes with the user's job (role_host, role_bd, ...)
+  final String? roleFrame;
+  /// owner / admin of the room whose seat this user is on (seat lists only)
+  final String? roomRole;
 
   AppUser({
     required this.id,
@@ -44,6 +48,8 @@ class AppUser {
     this.ride,
     this.familyBadge,
     this.familyRole,
+    this.roleFrame,
+    this.roomRole,
   });
 
   factory AppUser.fromJson(Map<String, dynamic> j) => AppUser(
@@ -67,6 +73,8 @@ class AppUser {
         ride: j['ride'] as String?,
         familyBadge: (j['family'] as Map?)?['badge'] as String?,
         familyRole: (j['family'] as Map?)?['role'] as String?,
+        roleFrame: j['roleFrame'] as String?,
+        roomRole: j['roomRole'] as String?,
       );
 
   bool get isReseller => resellerType != null;

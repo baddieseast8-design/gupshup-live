@@ -95,7 +95,7 @@ class _StoreScreenState extends State<StoreScreen> {
             final id = '${it['id']}';
             final owned = _owned(kind, id);
             final on = _equipped(kind) == id && owned != null;
-            final colors = kind == 'frame' ? (frameLooks[id]?.colors ?? const [AppColors.raised, AppColors.zari]) : (rideLooks[id]?.colors ?? const [AppColors.raised, AppColors.zari]);
+            final colors = kind == 'frame' ? (frameLooks[id]?.colors ?? imageFrames[id] ?? const [AppColors.raised, AppColors.zari]) : (rideLooks[id]?.colors ?? const [AppColors.raised, AppColors.zari]);
             return InkWell(
               borderRadius: BorderRadius.circular(20),
               onTap: () => _detail(kind, it, me),
@@ -217,7 +217,7 @@ class _StoreScreenState extends State<StoreScreen> {
 
   /// Plays the entry banner once over the screen so the buyer can see it.
   Future<void> _playEntry(AppUser me, String rideId) async {
-    final demo = AppUser(id: me.id, sid: me.sid, name: me.name, avatar: me.avatar, svipLevel: me.svipLevel, queen: me.queen, frame: me.frame, ride: rideId);
+    final demo = AppUser(id: me.id, sid: me.sid, name: me.name, avatar: me.avatar, svipLevel: me.svipLevel, queen: me.queen, frame: me.frame, ride: rideId, roleFrame: me.roleFrame);
     await showGeneralDialog(
       context: context,
       barrierDismissible: true,

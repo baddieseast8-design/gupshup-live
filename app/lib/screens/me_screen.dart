@@ -7,6 +7,10 @@ import 'tasks_screen.dart';
 import 'family_screen.dart';
 import 'moments_screen.dart';
 import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+import 'package:image_picker/image_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -38,7 +42,7 @@ class MeScreen extends StatelessWidget {
             padding: EdgeInsets.fromLTRB(16, MediaQuery.of(context).padding.top + 16, 16, 14),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
-                FramedAvatar(user: me, size: 76),
+                GestureDetector(onTap: () => _editProfile(context, s), child: FramedAvatar(user: me, size: 76)),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -55,7 +59,7 @@ class MeScreen extends StatelessWidget {
                     ),
                   ]),
                 ),
-                IconButton(tooltip: 'Profile edit', icon: const Icon(Icons.edit), onPressed: () => _editName(context, s)),
+                IconButton(tooltip: 'Profile edit', icon: const Icon(Icons.edit), onPressed: () => _editProfile(context, s)),
               ]),
               const SizedBox(height: 10),
               UserBadges(user: me),
@@ -116,6 +120,72 @@ class MeScreen extends StatelessWidget {
   }
 
   String _staffTitle(String role) => role == 'superadmin' ? 'Super Admin Center' : role == 'manager' ? 'Manager Center' : role == 'bd' ? 'BD Center' : 'Agency Center';
+
+  Future<void> _editProfile(BuildContext context, Session s) async {
+    final pick = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: AppColors.surface,
+      builder: (c) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(
+            leading: const Icon(Icons.gif_box, color: AppColors.zari),
+            title: const Text('Profile photo badlein', style: TextStyle(fontWeight: FontWeight.w700)),
+            subtitle: const Text('JPG, PNG ya chalti hui GIF, 2 MB tak'),
+            onTap: () => Navigator.pop(c, 'photo'),
+          ),
+          if (s.me?.avatar != null)
+            ListTile(leading: const Icon(Icons.hide_image), title: const Text('Photo hatayein'), onTap: () => Navigator.pop(c, 'remove')),
+          ListTile(leading: const Icon(Icons.badge), title: const Text('Naam badlein'), onTap: () => Navigator.pop(c, 'name')),
+        ]),
+      ),
+    );
+    if (!context.mounted || pick == null) return;
+    if (pick == 'name') return _editName(context, s);
+    try {
+      if (pick == 'remove') {
+        await s.api.delete('/users/me/avatar');
+      } else {
+        final ok = await _uploadAvatar(context, s);
+        if (!ok) return;
+      }
+      await s.refresh();
+      if (context.mounted) toast(context, pick == 'remove' ? 'Photo hata di' : 'Nayi photo lag gayi');
+    } catch (e) {
+      if (context.mounted) toast(context, e.toString());
+    }
+  }
+
+  /// Picks a picture without re-encoding it, so an animated GIF stays animated.
+  /// Still photos are shrunk to 512 px before upload.
+  Future<bool> _uploadAvatar(BuildContext context, Session s) async {
+    final f = await ImagePicker().pickImage(source: ImageSource.gallery);
+    if (f == null) return false;
+    var bytes = await f.readAsBytes();
+    var mime = _imageMime(bytes);
+    if (mime == 'image/gif' || mime == 'image/webp') {
+      if (bytes.length > 2 * 1024 * 1024) {
+        if (context.mounted) toast(context, 'GIF 2 MB se choti honi chahiye');
+        return false;
+      }
+    } else {
+      final codec = await ui.instantiateImageCodec(bytes, targetWidth: 512);
+      final frame = await codec.getNextFrame();
+      final data = await frame.image.toByteData(format: ui.ImageByteFormat.png);
+      if (data == null) return false;
+      bytes = data.buffer.asUint8List();
+      mime = 'image/png';
+    }
+    if (context.mounted) toast(context, 'Photo upload ho rahi hai...');
+    await s.api.post('/users/me/avatar', {'image': 'data:$mime;base64,${base64Encode(bytes)}'});
+    return true;
+  }
+
+  String _imageMime(Uint8List b) {
+    if (b.length > 4 && b[0] == 0x47 && b[1] == 0x49 && b[2] == 0x46) return 'image/gif';
+    if (b.length > 12 && String.fromCharCodes(b.sublist(0, 4)) == 'RIFF' && String.fromCharCodes(b.sublist(8, 12)) == 'WEBP') return 'image/webp';
+    if (b.length > 3 && b[0] == 0x89 && b[1] == 0x50) return 'image/png';
+    return 'image/jpeg';
+  }
 
   Future<void> _editName(BuildContext context, Session s) async {
     final t = TextEditingController(text: s.me?.name);

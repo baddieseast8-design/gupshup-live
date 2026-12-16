@@ -29,6 +29,35 @@ const frameLooks = <String, FrameLook>{
   'galaxy': FrameLook('galaxy', [Color(0xFF6D3FE0), Color(0xFFE5487D), Color(0xFF27C2B0)], topper: 'sparkles'),
 };
 
+/// Animated picture frames (assets/frames/<id>.webp), drawn OUTER x the
+/// avatar size. Colours tint the shop tile. Bought frames start with f_, the
+/// ones that come with a job or a room role start with role_.
+const imageFrames = <String, List<Color>>{
+  'f_gulab': [Color(0xFFE11D48), Color(0xFFF2B544)],
+  'f_dil': [Color(0xFFFF4D7A), Color(0xFFFFC2D1)],
+  'f_sitare': [Color(0xFF1E3A8A), Color(0xFFF2B544)],
+  'f_heera': [Color(0xFF7DD3FC), Color(0xFFE5E7EB)],
+  'f_azdaha': [Color(0xFFB45309), Color(0xFFFDE68A)],
+  'role_official': [Color(0xFF6D28D9), Color(0xFFF2B544)],
+  'role_superadmin': [Color(0xFFC81E1E), Color(0xFFF2B544)],
+  'role_manager': [Color(0xFF059669), Color(0xFFF2B544)],
+  'role_bd': [Color(0xFF2563EB), Color(0xFFE5E7EB)],
+  'role_agency': [Color(0xFFDB2777), Color(0xFFF3B7A6)],
+  'role_host': [Color(0xFFF43F5E), Color(0xFFF2B544)],
+  'role_room_owner': [Color(0xFFF2B544), Color(0xFF3A2A10)],
+  'role_room_admin': [Color(0xFF0D9488), Color(0xFFE5E7EB)],
+};
+const imageFrameOuter = 1.55;
+
+/// Frame a room gives its owner and supervisors while they sit in it.
+String? roomRoleFrame(String? roomRole) => roomRole == 'owner'
+    ? 'role_room_owner'
+    : roomRole == 'admin'
+        ? 'role_room_admin'
+        : null;
+
+bool hasFrameArt(String? id) => id != null && (frameLooks.containsKey(id) || imageFrames.containsKey(id));
+
 class RideLook {
   const RideLook(this.emoji, this.colors, {this.flip = false});
   /// 3D art key (assets/3d/<key>.png)
@@ -69,7 +98,7 @@ class DecorFrame extends StatefulWidget {
   final String frameId;
   final double size;
   final Widget child;
-  static double outer(double size) => size * 1.3;
+  static double outer(double size, [String? frameId]) => size * (imageFrames.containsKey(frameId) ? imageFrameOuter : 1.3);
   @override
   State<DecorFrame> createState() => _DecorFrameState();
 }
@@ -85,6 +114,20 @@ class _DecorFrameState extends State<DecorFrame> with SingleTickerProviderStateM
 
   @override
   Widget build(BuildContext context) {
+    if (imageFrames.containsKey(widget.frameId)) {
+      // animated picture frame: the avatar sits in the hole in the middle
+      final o = DecorFrame.outer(widget.size, widget.frameId);
+      return SizedBox(
+        width: o,
+        height: o,
+        child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
+          widget.child,
+          IgnorePointer(
+            child: Image.asset('assets/frames/${widget.frameId}.webp', width: o, height: o, fit: BoxFit.contain, gaplessPlayback: true, filterQuality: FilterQuality.medium),
+          ),
+        ]),
+      );
+    }
     final look = frameLooks[widget.frameId];
     if (look == null) return widget.child;
     final still = reduceMotion(context);

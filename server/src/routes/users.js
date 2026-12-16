@@ -3,6 +3,33 @@ import { z } from 'zod';
 import { wrap, HttpError, publicUser, privateUser } from '../util.js';
 import { expForLevel, levelFromExp } from '../config.js';
 
+export const AVATAR_MAX_BYTES = 2 * 1024 * 1024;
+const AVATAR_MAX_CHARS = Math.ceil((AVATAR_MAX_BYTES * 4) / 3) + 64;
+
+/** Which picture format the bytes really are. */
+export function sniffImage(b) {
+  if (b.length < 12) return null;
+  if (b[0] === 0x47 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x38) return 'gif';
+  if (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return 'png';
+  if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'jpeg';
+  if (b.toString('ascii', 0, 4) === 'RIFF' && b.toString('ascii', 8, 12) === 'WEBP') return 'webp';
+  return null;
+}
+
+/** Public: a user's uploaded picture (no login, so Image.network can load it). */
+export function avatarRoute(db) {
+  const r = Router();
+  r.get('/:sid', wrap(async (req, res) => {
+    const u = await db('users').where({ sid: Number(req.params.sid) }).first('id');
+    const a = u && (await db('user_avatars').where({ user_id: u.id }).first());
+    if (!a) throw new HttpError(404, 'Tasveer nahi mili');
+    res.set('Content-Type', a.mime);
+    res.set('Cache-Control', 'public, max-age=604800, immutable');
+    res.send(Buffer.from(a.data, 'base64'));
+  }));
+  return r;
+}
+
 export default function userRoutes(db) {
   const r = Router();
 
@@ -52,6 +79,28 @@ export default function userRoutes(db) {
       bio: z.string().max(200).optional(),
     }).parse(req.body);
     await db('users').where({ id: req.user.id }).update(body);
+    res.json({ user: privateUser(await db('users').where({ id: req.user.id }).first()) });
+  }));
+
+  // Profile picture from the phone. GIF and WebP keep their animation.
+  r.post('/me/avatar', wrap(async (req, res) => {
+    const body = z.object({ image: z.string().max(AVATAR_MAX_CHARS, 'Tasveer 2 MB se choti honi chahiye') }).parse(req.body);
+    const m = /^data:(image\/(?:gif|png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/.exec(body.image);
+    if (!m) throw new HttpError(400, 'Sirf JPG, PNG, GIF ya WebP tasveer');
+    const buf = Buffer.from(m[2], 'base64');
+    const kind = sniffImage(buf);
+    if (!kind || `image/${kind}` !== m[1]) throw new HttpError(400, 'Tasveer kharab hai');
+    if (buf.length > AVATAR_MAX_BYTES) throw new HttpError(400, 'Tasveer 2 MB se choti honi chahiye');
+    const now = Date.now();
+    const row = { user_id: req.user.id, mime: m[1], data: m[2], updated_ms: now };
+    await db('user_avatars').insert(row).onConflict('user_id').merge(['mime', 'data', 'updated_ms']);
+    await db('users').where({ id: req.user.id }).update({ avatar: `/avatars/${req.user.sid}?v=${now}` });
+    res.json({ user: privateUser(await db('users').where({ id: req.user.id }).first()), animated: kind === 'gif' || kind === 'webp' });
+  }));
+
+  r.delete('/me/avatar', wrap(async (req, res) => {
+    await db('user_avatars').where({ user_id: req.user.id }).del();
+    await db('users').where({ id: req.user.id }).update({ avatar: null });
     res.json({ user: privateUser(await db('users').where({ id: req.user.id }).first()) });
   }));
 
