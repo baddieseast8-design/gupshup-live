@@ -289,10 +289,9 @@
 
   async function users(view) {
     view.innerHTML = `
-      <form id="userSearch" class="row card"><input name="q" placeholder="Name or SID" style="flex:1"><button class="btn gold">Search</button></form>
-      <div class="card" style="margin-top:14px"><div class="table-wrap"><table>
-        <thead><tr><th>User</th><th>Special ID</th><th>Role</th><th>Gold</th><th>SVIP</th><th>Reseller</th><th>Status</th><th></th></tr></thead>
-        <tbody id="userRows"></tbody></table></div></div>`;
+      <form id="userSearch" class="row card"><input name="q" placeholder="Name, SID or special ID" style="flex:1"><button class="btn gold">Search</button></form>
+      <p class="muted small" style="margin:10px 4px">Tap a user to send coins, give SVIP, a job role (Host, Agency, BD...), a special ID, or to ban.</p>
+      <div id="userRows" class="user-list"></div>`;
     let rows = [];
     let lastQ = '';
     const load = async (q = lastQ) => {
@@ -300,15 +299,28 @@
       const d = await api(`users?q=${encodeURIComponent(q)}`);
       rows = d.users;
       $('#userRows').innerHTML = rows.map((u) => `
-        <tr>
-          <td>${av(u)}${esc(u.name)} <span class="muted small">SID ${u.sid}</span></td>
-          <td>${u.prettyId ? `<span class="pill ok">★ ${u.prettyId}</span>` : '—'}</td>
-          <td>${roleName[u.role] || esc(u.role)}</td><td>${fmt(u.coins)}</td><td>${u.svipLevel ? 'SVIP' + u.svipLevel : '—'}</td>
-          <td>${u.resellerType ? esc(u.resellerType) : '—'}</td>
-          <td><span class="pill ${u.banned ? 'no' : 'ok'}">${u.banned ? 'Banned' : 'Active'}</span></td>
-          <td>${u.role === 'owner' ? '' : `<button class="btn gold small" data-manage="${u.sid}">Manage</button>`}</td>
-        </tr>`).join('') || '<tr><td colspan="8" class="muted">No users found</td></tr>';
-      view.querySelectorAll('[data-manage]').forEach((b) => b.addEventListener('click', () => manageUser(rows.find((u) => String(u.sid) === b.dataset.manage), () => load())));
+        <div class="user-card ${u.role === 'owner' ? '' : 'tap'}" ${u.role === 'owner' ? '' : `data-manage="${u.sid}" role="button" tabindex="0"`}>
+          <div class="uc-main">
+            ${av(u)}
+            <div>
+              <div class="uc-name">${esc(u.name)}</div>
+              <div class="muted small">SID ${u.sid}${u.prettyId ? ` · ★ ${u.prettyId}` : ''}</div>
+            </div>
+          </div>
+          <div class="uc-tags">
+            <span class="pill">${roleName[u.role] || esc(u.role)}</span>
+            <span class="pill">${fmt(u.coins)} gold</span>
+            ${u.svipLevel ? `<span class="pill ok">SVIP${u.svipLevel}</span>` : ''}
+            ${u.resellerType ? `<span class="pill ok">${esc(u.resellerType)} reseller</span>` : ''}
+            <span class="pill ${u.banned ? 'no' : 'ok'}">${u.banned ? 'Banned' : 'Active'}</span>
+          </div>
+          ${u.role === 'owner' ? '' : '<span class="btn gold small uc-btn">Manage</span>'}
+        </div>`).join('') || '<div class="card muted">No users found</div>';
+      view.querySelectorAll('[data-manage]').forEach((b) => {
+        const open = () => manageUser(rows.find((u) => String(u.sid) === b.dataset.manage), () => load());
+        b.addEventListener('click', open);
+        b.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
+      });
     };
     $('#userSearch').addEventListener('submit', (e) => { e.preventDefault(); load(e.target.q.value.trim()); });
     await load('');
@@ -327,6 +339,14 @@
           <label>Coins (use minus to take away)<input name="amount" type="number" required placeholder="50000"></label>
           <label>Note (optional)<input name="note" maxlength="120" placeholder="Event prize"></label>
           <button class="btn gold">Send coins</button>
+        </form>
+        <form data-f="role" class="form">
+          <label>Job role<select name="role">
+            ${['user', 'host', 'agency', 'bd', 'manager', 'superadmin'].map((r) => `<option value="${r}" ${u.role === r ? 'selected' : ''}>${r === 'user' ? 'No role (normal user)' : roleName[r]}</option>`).join('')}
+          </select></label>
+          <label><span data-under-label>Under (SID, optional)</span><input name="parentSid" type="number" min="1" placeholder="SID of their Agency / BD / Super Admin"></label>
+          <p class="muted small" data-under-hint></p>
+          <button class="btn gold">Save role</button>
         </form>
         <form data-f="pretty" class="form">
           <label>Special ID number${u.prettyId ? ` (now ★ ${u.prettyId})` : ''}<input name="prettyId" type="number" min="1" placeholder="888888" value="${u.prettyId || ''}"></label>
@@ -370,6 +390,9 @@
         if (!amount) return toast('Enter an amount');
         if (amount < 0 && !confirm(`Take ${fmt(-amount)} coins from ${u.name}?`)) return;
         send('coins', { amount, note: v.note || undefined }, amount > 0 ? `${fmt(amount)} coins sent` : `${fmt(-amount)} coins taken`);
+      } else if (f.dataset.f === 'role') {
+        const parentSid = Number(v.parentSid || 0) || null;
+        send('role', { role: v.role, parentSid }, v.role === 'user' ? 'Role removed' : `${roleName[v.role]} saved`);
       } else if (f.dataset.f === 'pretty') {
         const n = Number(v.prettyId);
         if (!n) return toast('Enter the ID number');
@@ -380,6 +403,15 @@
         send('reseller', { type: v.type, bondUsd: Number(v.bondUsd || 0) }, v.type === 'none' ? 'Reseller removed' : 'Reseller saved');
       }
     }));
+    // explain who each role goes under
+    const under = { user: '', host: 'Host goes under an Agency: enter the Agency SID.', agency: 'Agency goes under a BD or a Super Admin: enter their SID.', bd: 'BD goes under a Manager or a Super Admin: enter their SID.', manager: 'Manager goes under a Super Admin: enter their SID.', superadmin: 'Super Admin goes under an Official: enter the Official SID, or leave it empty to keep them under you.' };
+    const roleSel = box.querySelector('form[data-f=role] [name=role]');
+    const showHint = () => {
+      box.querySelector('[data-under-hint]').textContent = under[roleSel.value] || '';
+      box.querySelector('form[data-f=role] [name=parentSid]').closest('label').style.display = roleSel.value === 'user' ? 'none' : '';
+    };
+    roleSel.addEventListener('change', showHint);
+    showHint();
     const un = box.querySelector('[data-unpretty]');
     if (un) un.addEventListener('click', () => send('pretty', { prettyId: null }, 'Special ID removed'));
     box.querySelector('[data-ban]').addEventListener('click', () => {

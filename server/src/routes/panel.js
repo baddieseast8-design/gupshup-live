@@ -278,6 +278,32 @@ export default function panelRoutes(db, rt) {
     res.json({ ok: true, user: await fresh(u.id) });
   }));
 
+  // give someone a job role in the team chain, under a parent if given:
+  // host -> agency, agency -> BD or Super Admin, BD -> Manager or Super Admin, Manager -> Super Admin, Super Admin -> Official
+  const PARENTS = { host: ['agency'], agency: ['bd', 'superadmin'], bd: ['manager', 'superadmin'], manager: ['superadmin'], superadmin: ['official'] };
+  const ROLE_TITLE = { user: 'User', host: 'Host', agency: 'Agency', bd: 'BD', manager: 'Manager', superadmin: 'Super Admin' };
+  r.post('/users/:sid/role', wrap(async (req, res) => {
+    ownerOnly(req);
+    const body = z.object({ role: z.enum(['user', 'host', 'agency', 'bd', 'manager', 'superadmin']), parentSid: z.number().int().nullable().optional() }).parse(req.body);
+    const u = await userBySid(req.params.sid);
+    if (['owner', 'official'].includes(u.role)) throw new HttpError(400, 'Change Officials on the Officials page');
+    let parent = null;
+    if (body.parentSid && body.role !== 'user') {
+      parent = await db('users').where({ sid: body.parentSid }).first();
+      if (!parent) throw new HttpError(404, 'No user with the "under" SID');
+      if (parent.id === u.id) throw new HttpError(400, 'A user cannot be under themselves');
+      if (!PARENTS[body.role].includes(parent.role)) {
+        throw new HttpError(400, `A ${ROLE_TITLE[body.role]} goes under a ${PARENTS[body.role].map((x) => ROLE_TITLE[x] || 'Official').join(' or ')}. SID ${body.parentSid} is ${ROLE_TITLE[parent.role] || parent.role}.`);
+      }
+    }
+    const upd = { role: body.role, agency_id: null, bd_id: null, created_by: parent ? parent.id : body.role === 'user' ? null : req.user.id };
+    if (body.role === 'host' && parent) upd.agency_id = parent.id;
+    if (body.role === 'agency' && parent) upd.bd_id = parent.id;
+    await db('users').where({ id: u.id }).update(upd);
+    if (body.role !== 'user') await sysMessage(u.id, `Congratulations! You are now ${ROLE_TITLE[body.role]}${parent ? ` in the team of ${parent.name}` : ''}.`);
+    res.json({ ok: true, user: await fresh(u.id) });
+  }));
+
   // make someone a reseller, or take it away
   r.post('/users/:sid/reseller', wrap(async (req, res) => {
     ownerOnly(req);

@@ -917,3 +917,38 @@ test('room staff: owner > supervisors (5) > admins (200), kick out, chat mute, c
   assert.equal((await api(A).post(`/rooms/${rm.rid}/seats/2/mute`)).status, 403);
   assert.equal((await api(S).post(`/rooms/${rm.rid}/seats/3/mute`)).status, 200);
 });
+
+test('owner panel: give job roles (host, agency, BD, manager, super admin) with a team', async () => {
+  const login = (await request(ctx.app).post('/panel/api/login').send({ login: 'owner-roles', password: 'x' })).status;
+  assert.ok([400, 401, 429].includes(login));
+  // make an owner panel account directly for the test
+  const bcrypt = (await import('bcryptjs')).default;
+  await ctx.db('users').insert({ sid: 99887766, name: 'Owner R', role: 'owner', phone_panel: 'owner-roles', panel_hash: await bcrypt.hash('owner-pass-1', 4), coins: 0 }).onConflict('sid').ignore();
+  const tok = (await request(ctx.app).post('/panel/api/login').send({ login: 'owner-roles', password: 'owner-pass-1' })).body.token;
+  const P = (path, body) => request(ctx.app).post(`/panel/api/${path}`).set('Authorization', `Bearer ${tok}`).send(body);
+  const SA = await guest('RoleSA');
+  const BD = await guest('RoleBD');
+  const AG = await guest('RoleAgency');
+  const HO = await guest('RoleHost');
+  let r = await P(`users/${SA.user.sid}/role`, { role: 'superadmin' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.user.role, 'superadmin');
+  // wrong parent kind is refused with a clear message
+  r = await P(`users/${AG.user.sid}/role`, { role: 'agency', parentSid: HO.user.sid });
+  assert.equal(r.status, 400);
+  assert.match(r.body.error, /goes under a BD or Super Admin/);
+  assert.equal((await P(`users/${BD.user.sid}/role`, { role: 'bd', parentSid: SA.user.sid })).status, 200);
+  assert.equal((await P(`users/${AG.user.sid}/role`, { role: 'agency', parentSid: BD.user.sid })).status, 200);
+  assert.equal((await P(`users/${HO.user.sid}/role`, { role: 'host', parentSid: AG.user.sid })).status, 200);
+  const host = await ctx.db('users').where({ sid: HO.user.sid }).first();
+  const ag = await ctx.db('users').where({ sid: AG.user.sid }).first();
+  const bd = await ctx.db('users').where({ sid: BD.user.sid }).first();
+  assert.equal(host.agency_id, ag.id);
+  assert.equal(ag.bd_id, bd.id);
+  // the agency now sees the host in its team
+  assert.ok((await api(AG).get('/admin/members')).body.members.find((m) => m.sid === HO.user.sid));
+  // back to a normal user
+  r = await P(`users/${HO.user.sid}/role`, { role: 'user' });
+  assert.equal(r.body.user.role, 'user');
+  assert.equal((await ctx.db('users').where({ sid: HO.user.sid }).first()).agency_id, null);
+});

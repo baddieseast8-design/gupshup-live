@@ -98,3 +98,13 @@ tr:hover td { background: rgba(255,255,255,.02); }
 .modal-card { background: var(--surface); border: 1px solid var(--line); border-radius: 22px; padding: 20px; width: min(640px, 100%); max-height: 90vh; overflow: auto; }
 .modal-card form { border-top: 1px solid var(--line); padding-top: 12px; }
 .banner-prev { width: 100%; max-width: 420px; aspect-ratio: 1080 / 420; object-fit: cover; border-radius: 14px; display: block; }
+
+.user-list { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+.user-card { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 14px; display: grid; gap: 10px; }
+.user-card.tap { cursor: pointer; }
+.user-card.tap:hover, .user-card.tap:focus-visible { border-color: var(--zari); outline: none; }
+.uc-main { display: flex; align-items: center; gap: 10px; }
+.uc-main > div { min-width: 0; }
+.uc-name { font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.uc-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.uc-btn { justify-self: stretch; text-align: center; }
