@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 
-/// 3D artwork bundled in assets/3d (Microsoft Fluent Emoji 3D, MIT licence).
-/// Gifts, stickers, rides and badges are drawn from these images by key.
+/// Artwork by key. Real photo cut-outs (assets/real, from Pixabay and Pexels
+/// free-licence photos) win; stickers and small badges use the 3D emoji in
+/// assets/3d (Microsoft Fluent Emoji 3D, MIT licence).
 const art3dKeys = <String>{
   'rose', 'chai', 'heart', 'lollipop', 'mic', 'kiss', 'cake', 'crown', 'teddy', 'bouquet', 'ring', 'love_letter',
   'car', 'helicopter', 'rocket', 'yacht', 'castle', 'dragon', 'lion', 'planet', 'lucky_clover',
@@ -12,7 +13,23 @@ const art3dKeys = <String>{
   's_sparkheart', 's_arrowheart', 's_smilehearts', 's_hearthands', 's_revolving', 's_blowkiss',
 };
 
-String art3dPath(String key) => 'assets/3d/$key.png';
+/// Real photo cut-outs (assets/real/<key>.webp). Where a key has one, it is
+/// drawn instead of the 3D emoji: gifts, rides, coins, gems, trophies.
+const realArtKeys = <String>{
+  'rose', 'chai', 'heart', 'lollipop', 'mic', 'kiss', 'cake', 'crown', 'teddy', 'bouquet', 'ring', 'love_letter',
+  'car', 'helicopter', 'rocket', 'yacht', 'castle', 'dragon', 'lion', 'planet', 'lucky_clover',
+  'rickshaw', 'bike', 'truck', 'horse', 'genie', 'airplane',
+  'coin', 'gem', 'money_bag', 'trophy', 'gift',
+};
+
+/// Gifts with a full-screen photo animation (assets/fx/<id>.webp).
+const giftFxKeys = <String>{
+  'car', 'helicopter', 'rocket', 'yacht', 'castle', 'dragon', 'lion', 'planet',
+  'crown', 'teddy', 'bouquet', 'love_letter', 'ring',
+};
+String giftFxPath(String id) => 'assets/fx/$id.webp';
+
+String art3dPath(String key) => realArtKeys.contains(key) ? 'assets/real/$key.webp' : 'assets/3d/$key.png';
 
 class Art3d extends StatelessWidget {
   const Art3d(this.artKey, {super.key, this.size = 40, this.glow});
@@ -23,7 +40,7 @@ class Art3d extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final img = art3dKeys.contains(artKey)
+    final img = (art3dKeys.contains(artKey) || realArtKeys.contains(artKey))
         ? Image.asset(art3dPath(artKey), width: size, height: size, fit: BoxFit.contain, filterQuality: FilterQuality.medium, gaplessPlayback: true)
         : SizedBox(width: size, height: size, child: FittedBox(child: Text(artKey))); // old emoji data still renders
     if (glow == null) return img;

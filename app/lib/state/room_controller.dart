@@ -23,7 +23,8 @@ class RoomFx {
   final String giftName;
   final int price;
   final int qty;
-  bool get big => price >= 999;
+  /// crown (299) and up get the full-screen photo celebration
+  bool get big => price >= 299;
 }
 
 /// State of the voice room the user is currently in.

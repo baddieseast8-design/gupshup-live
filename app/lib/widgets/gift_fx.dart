@@ -27,6 +27,8 @@ GiftVisual giftVisual(String id) {
       return const GiftVisual(Icons.mic, AppColors.firozi);
     case 'crown':
       return const GiftVisual(Icons.workspace_premium, AppColors.zari);
+    case 'lion':
+      return const GiftVisual(Icons.star, Color(0xFFFFC34A));
     case 'car':
       return const GiftVisual(Icons.directions_car_filled, Color(0xFF6FB6FF));
     case 'rocket':
@@ -44,8 +46,7 @@ GiftVisual giftVisual(String id) {
     case 'planet':
       return const GiftVisual(Icons.diamond, Color(0xFFB489FF));
     case 'dragon':
-      return const GiftVisual(Icons.whatshot, Color(0xFF34D399));
-    case 'lion':
+      return const GiftVisual(Icons.whatshot, Color(0xFFFF8A3D));
     case 'cake':
     case 'lollipop':
       return const GiftVisual(Icons.star, Color(0xFFFFC34A));
@@ -100,7 +101,7 @@ class _RoomFxLayerState extends State<RoomFxLayer> with TickerProviderStateMixin
   StreamSubscription<RoomFx>? _sub;
   final List<RoomFx> _bigQueue = [];
   RoomFx? _big;
-  late final AnimationController _bigC = AnimationController(vsync: this, duration: const Duration(milliseconds: 2600));
+  late final AnimationController _bigC = AnimationController(vsync: this, duration: const Duration(milliseconds: 3000));
   final List<_Combo> _combos = [];
   final List<RoomFx> _entryQueue = [];
   RoomFx? _entry;
@@ -175,7 +176,11 @@ class _RoomFxLayerState extends State<RoomFxLayer> with TickerProviderStateMixin
 
   void _nextBig() {
     if (_bigQueue.isEmpty) return;
-    setState(() => _big = _bigQueue.removeAt(0));
+    final next = _bigQueue.removeAt(0);
+    // animated photos keep their frame position in the image cache; drop it so
+    // every send starts from the first frame
+    if (giftFxKeys.contains(next.giftId)) AssetImage(giftFxPath(next.giftId)).evict();
+    setState(() => _big = next);
     _bigC.forward(from: 0);
   }
 
@@ -272,23 +277,52 @@ class _BigGift extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final v = giftVisual(fx.giftId);
-    final fadeIn = (t / 0.12).clamp(0.0, 1.0);
-    final fadeOut = t > 0.82 ? (1 - (t - 0.82) / 0.18) : 1.0;
+    final fadeIn = (t / 0.1).clamp(0.0, 1.0);
+    final fadeOut = t > 0.85 ? (1 - (t - 0.85) / 0.15) : 1.0;
     final opacity = (fadeIn * fadeOut).clamp(0.0, 1.0);
+    final hasFx = giftFxKeys.contains(fx.giftId);
+    final w = MediaQuery.of(context).size.width;
+    final side = math.min(w * 0.96, 420.0);
     final pop = Curves.elasticOut.transform((t / 0.45).clamp(0.0, 1.0));
     final burst = ((t - 0.05) / 0.7).clamp(0.0, 1.0);
+    final glowIn = Curves.easeOut.transform((t / 0.25).clamp(0.0, 1.0));
     return Opacity(
       opacity: opacity,
       child: Container(
-        color: Colors.black.withAlpha(110),
+        color: Colors.black.withAlpha(120),
         child: Stack(alignment: Alignment.center, children: [
-          Positioned.fill(child: CustomPaint(painter: BurstPainter(burst, v.color))),
+          if (!hasFx) Positioned.fill(child: CustomPaint(painter: BurstPainter(burst, v.color))),
           Column(mainAxisSize: MainAxisSize.min, children: [
-            Transform.scale(
-              scale: 0.3 + 0.7 * pop,
-              child: Transform.translate(offset: Offset(0, -10 * math.sin(t * math.pi * 6)), child: GiftIcon(id: fx.giftId, size: 220)),
-            ),
-            const SizedBox(height: 18),
+            if (hasFx)
+              SizedBox(
+                width: side,
+                height: side,
+                child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
+                  // turning light rays + soft glow, then the photo animation on top
+                  Transform.rotate(
+                    angle: -t * 1.3,
+                    child: Opacity(
+                      opacity: glowIn,
+                      child: Image.asset(giftFxPath('rays'), width: side * 1.25, height: side * 1.25, color: v.color, colorBlendMode: BlendMode.srcIn),
+                    ),
+                  ),
+                  Container(
+                    width: side * 0.8,
+                    height: side * 0.8,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: RadialGradient(colors: [v.color.withAlpha((120 * glowIn).round()), v.color.withAlpha(0)]),
+                    ),
+                  ),
+                  Image.asset(giftFxPath(fx.giftId), width: side, height: side, fit: BoxFit.contain, gaplessPlayback: true, filterQuality: FilterQuality.medium),
+                ]),
+              )
+            else
+              Transform.scale(
+                scale: 0.3 + 0.7 * pop,
+                child: Transform.translate(offset: Offset(0, -10 * math.sin(t * math.pi * 6)), child: GiftIcon(id: fx.giftId, size: 220)),
+              ),
+            const SizedBox(height: 10),
             Text('${fx.giftName} x${fx.qty}', style: display(34, color: AppColors.zari)),
             const SizedBox(height: 6),
             Text('${fx.from.name}  ne  ${fx.to?.name ?? ''}  ko bheja', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),

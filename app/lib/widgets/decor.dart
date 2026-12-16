@@ -40,13 +40,13 @@ class RideLook {
 
 const rideLooks = <String, RideLook>{
   'rickshaw': RideLook('rickshaw', [Color(0xFF16A394), Color(0xFFF2B544)]),
-  'bike': RideLook('bike', [Color(0xFF1D4ED8), Color(0xFF38BDF8)]),
+  'bike': RideLook('bike', [Color(0xFF1D4ED8), Color(0xFF38BDF8)], flip: true),
   'truck_art': RideLook('truck', [Color(0xFFE5487D), Color(0xFFF2B544)]),
   'sports_car': RideLook('car', [Color(0xFFB91C1C), Color(0xFFFFD36E)]),
   'royal_horse': RideLook('horse', [Color(0xFF8E1C2E), Color(0xFFF2B544)]),
   'magic_carpet': RideLook('genie', [Color(0xFF6D3FE0), Color(0xFF27C2B0)]),
-  'dragon': RideLook('dragon', [Color(0xFF166534), Color(0xFFFFD36E)]),
-  'jet': RideLook('airplane', [Color(0xFF334155), Color(0xFF93C5FD)], flip: true),
+  'dragon': RideLook('dragon', [Color(0xFF166534), Color(0xFFFFD36E)], flip: true),
+  'jet': RideLook('airplane', [Color(0xFF334155), Color(0xFF93C5FD)]),
 };
 
 /// A ride's 3D art, mirrored when needed.
