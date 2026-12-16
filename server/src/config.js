@@ -110,7 +110,7 @@ export const ROLE_FRAMES = {
   host: 'role_host',
 };
 // Inside a room: the owner and the room's admins (supervisors).
-export const ROOM_ROLE_FRAMES = { owner: 'role_room_owner', admin: 'role_room_admin' };
+export const ROOM_ROLE_FRAMES = { owner: 'role_room_owner', supervisor: 'role_room_super', admin: 'role_room_admin' };
 export const RIDES = [
   { id: 'rickshaw', name: 'Colorful rickshaw', price: 40000 },
   { id: 'bike', name: 'Sports bike', price: 70000 },

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:agora_rtc_engine/agora_rtc_engine.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:permission_handler/permission_handler.dart';
 import '../models.dart';
@@ -44,7 +45,10 @@ class RoomController extends ChangeNotifier {
   String? giftBanner;
   String? error;
   bool loading = false;
+  /// my mic, mirrored from my seat on the server so everyone sees the same thing
   bool micOn = false;
+  /// hear the room or not (only on this phone)
+  bool speakerOn = true;
   final Set<int> speaking = {};
   final StreamController<RoomFx> fx = StreamController<RoomFx>.broadcast();
   /// userId -> (emoji, nonce) for stickers currently showing over a seat
@@ -68,11 +72,55 @@ class RoomController extends ChangeNotifier {
   List<int> bagCoins = const [1000, 5000, 10000, 50000, 100000];
   List<int> bagParts = const [5, 10, 20, 50];
 
-  /// seats 1-7 play for red, 8-14 for blue; seat 0 (host) is neutral
-  static String? teamOfSeat(int no) => no >= 1 && no <= 7 ? 'red' : no >= 8 && no <= 14 ? 'blue' : null;
+  /// The seats split in half for PK: 15 seats -> 1-7 red, 8-14 blue; 10 -> 1-5, 6-10.
+  static String? teamOfSeat(int no, [int count = 15]) {
+    final half = count ~/ 2;
+    return no >= 1 && no <= half ? 'red' : no > half && no <= half * 2 ? 'blue' : null;
+  }
+
+  /// 5, 10 or 15 seats, chosen by the owner
+  int get seatCount => asInt(room['seatCount']) == 0 ? 15 : asInt(room['seatCount']);
+  List<Seat> get visibleSeats => seats.where((s) => s.no <= seatCount).toList();
+  /// 'free' = anyone takes a seat; 'approval' = ask first, an admin lets you in
+  bool get micApproval => room['micMode'] == 'approval';
+
+  /// people waiting for the mic (admins see this)
+  List<AppUser> micQueue = [];
+  bool micRequested = false;
+  /// an invite to the mic waiting for my answer
+  Map<String, dynamic>? micInvite;
+  final StreamController<Map<String, dynamic>> invites = StreamController<Map<String, dynamic>>.broadcast();
+
+  /// seat calculator: sid -> coins received while it is on
+  bool calcOn = false;
+  Map<int, int> calcScores = {};
+
+  /// seat no -> (emoji id, nonce) for a reaction popping over the seat
+  final Map<int, (String, int)> reactions = {};
+  int _reactNonce = 0;
+
+  /// Truth or Dare round on screen
+  Map<String, dynamic>? tod;
+  int todNonce = 0;
+  Timer? _todTimer;
+
+  /// music: what is on in the room, and my own player when I play
+  String? nowPlaying;
+  AppUser? nowPlayingBy;
+  String? myTrack;
+  bool myTrackPaused = false;
+  int musicVolume = 60;
 
   bool get isAdmin => meFlags['isAdmin'] == true;
   bool get isOwner => meFlags['isOwner'] == true;
+  bool get isSupervisor => meFlags['isSupervisor'] == true;
+  /// owner 3, supervisor 2, admin 1, everyone else 0
+  static int rankOf(String? role) => switch (role) { 'owner' => 3, 'supervisor' => 2, 'admin' => 1, _ => 0 };
+  int get myRank => isOwner ? 3 : isSupervisor ? 2 : isAdmin ? 1 : 0;
+  /// can I moderate this person? (the server checks too)
+  bool canModerate(AppUser u) => u.id != session.me?.id && myRank > rankOf(u.roomRole);
+  /// end of my chat mute in this room (ms), 0 = free to chat
+  int silencedUntil = 0;
   Seat? get mySeat {
     final id = session.me?.id;
     for (final s in seats) {
@@ -102,6 +150,7 @@ class RoomController extends ChangeNotifier {
         pk = p['pk'] == null ? null : Map<String, dynamic>.from(p['pk'] as Map);
       } catch (_) {}
       await _loadBags();
+      if (isAdmin) await _loadQueue();
       _add(RoomLine('system', 'Welcome everyone! Be respectful. Abuse, violence and scams are not allowed.'));
       final ann = (room['announcement'] ?? '') as String;
       if (ann.isNotEmpty) _add(RoomLine('announcement', ann));
@@ -122,7 +171,17 @@ class RoomController extends ChangeNotifier {
     meFlags = Map<String, dynamic>.from(res['me'] as Map);
     seats = (res['seats'] as List).map((e) => Seat.fromJson(Map<String, dynamic>.from(e as Map))).toList();
     online = asInt(room['online']);
+    _setCalc(room['calc']);
   }
+
+  void _setCalc(dynamic raw) {
+    if (raw is! Map) return;
+    calcOn = raw['on'] == true;
+    final sc = raw['scores'];
+    calcScores = sc is Map ? sc.map((k, v) => MapEntry(int.tryParse('$k') ?? 0, asInt(v))) : {};
+  }
+
+  int calcFor(AppUser? u) => u == null ? 0 : (calcScores[u.sid] ?? 0);
 
   Future<void> refreshInfo() async {
     if (rid == null) return;
@@ -182,6 +241,10 @@ class RoomController extends ChangeNotifier {
   void _setSeats(dynamic raw) {
     if (raw is! List) return;
     seats = raw.map((e) => Seat.fromJson(Map<String, dynamic>.from(e as Map))).toList();
+    final mine = mySeat;
+    final wasOn = micOn;
+    micOn = mine != null && !mine.muted;
+    if (wasOn && mine != null && mine.mutedByAdmin) _add(RoomLine('system', 'An admin turned off your mic.'));
     _syncRole();
   }
 
@@ -284,6 +347,89 @@ class RoomController extends ChangeNotifier {
         room.addAll(Map<String, dynamic>.from(d as Map));
         notifyListeners();
       }),
+      rt.on('mic:queue', (d) {
+        micQueue = ((d as Map)['queue'] as List).map((e) => AppUser.fromJson(Map<String, dynamic>.from(e as Map))).toList();
+        micRequested = micQueue.any((u) => u.id == session.me?.id);
+        notifyListeners();
+      }),
+      rt.on('mic:invite', (d) {
+        final m = Map<String, dynamic>.from(d as Map);
+        if (asInt(m['rid']) != rid) return;
+        micInvite = m;
+        invites.add(m);
+        notifyListeners();
+      }),
+      rt.on('mic:approved', (d) {
+        micRequested = false;
+        _add(RoomLine('system', 'You are on the mic now. Have fun!'));
+        notifyListeners();
+      }),
+      rt.on('mic:declined', (d) {
+        micRequested = false;
+        _add(RoomLine('system', 'Your mic request was not accepted this time.'));
+        notifyListeners();
+      }),
+      rt.on('calc', (d) {
+        _setCalc(d);
+        notifyListeners();
+      }),
+      rt.on('seat:emoji', (d) {
+        final m = Map<String, dynamic>.from(d as Map);
+        final seat = asInt(m['seat']);
+        final n = ++_reactNonce;
+        reactions[seat] = ('${m['emoji']}', n);
+        Timer(const Duration(milliseconds: 2600), () {
+          if (reactions[seat]?.$2 == n) {
+            reactions.remove(seat);
+            notifyListeners();
+          }
+        });
+        notifyListeners();
+      }),
+      rt.on('game:tod', (d) {
+        tod = Map<String, dynamic>.from(d as Map);
+        todNonce++;
+        final u = AppUser.fromJson(Map<String, dynamic>.from(tod!['user'] as Map));
+        _add(RoomLine('system', '${tod!['kind'] == 'truth' ? 'Truth' : 'Dare'} for ${u.name}: ${tod!['prompt']}'));
+        _todTimer?.cancel();
+        _todTimer = Timer(const Duration(seconds: 14), () {
+          tod = null;
+          notifyListeners();
+        });
+        notifyListeners();
+      }),
+      rt.on('music:now', (d) {
+        final m = Map<String, dynamic>.from(d as Map);
+        nowPlaying = m['title'] as String?;
+        nowPlayingBy = m['user'] == null ? null : AppUser.fromJson(Map<String, dynamic>.from(m['user'] as Map));
+        if (nowPlaying != null) _add(RoomLine('system', '♪ ${nowPlayingBy?.name ?? 'Someone'} is playing: $nowPlaying'));
+        notifyListeners();
+      }),
+      rt.on('chat:clear', (d) {
+        final by = (d as Map)['by'] is Map ? AppUser.fromJson(Map<String, dynamic>.from(d['by'] as Map)) : null;
+        lines
+          ..clear()
+          ..add(RoomLine('system', 'Chat was cleared by ${by?.name ?? 'an admin'}.'));
+        notifyListeners();
+      }),
+      rt.on('room:sys', (d) {
+        _add(RoomLine('system', '${(d as Map)['text']}'));
+        notifyListeners();
+      }),
+      rt.on('room:silence', (d) {
+        final m = Map<String, dynamic>.from(d as Map);
+        if (asInt(m['rid']) != rid) return;
+        silencedUntil = asInt(m['untilMs']);
+        _add(RoomLine('system', silencedUntil == 0 ? 'You can chat again.' : 'An admin muted you in chat for a while.'));
+        notifyListeners();
+      }),
+      rt.on('room:role', (d) {
+        final m = Map<String, dynamic>.from(d as Map);
+        if (asInt(m['rid']) != rid) return;
+        final role = m['role'] as String?;
+        _add(RoomLine('system', role == null ? 'You are no longer part of the room staff.' : 'You are now a room ${role == 'supervisor' ? 'Supervisor' : 'Admin'}!'));
+        refreshInfo();
+      }),
       rt.on('room:kicked', (d) {
         error = (d as Map)['reason'] as String? ?? 'You were removed from the room';
         close();
@@ -333,6 +479,19 @@ class RoomController extends ChangeNotifier {
           notifyListeners();
         }
       },
+      onAudioMixingStateChanged: (state, reason) {
+        if (state == AudioMixingStateType.audioMixingStateStopped || state == AudioMixingStateType.audioMixingStateFailed) {
+          if (myTrack != null) {
+            myTrack = null;
+            myTrackPaused = false;
+            _announceMusic(null);
+            notifyListeners();
+          }
+        } else if (state == AudioMixingStateType.audioMixingStatePaused || state == AudioMixingStateType.audioMixingStatePlaying) {
+          myTrackPaused = state == AudioMixingStateType.audioMixingStatePaused;
+          notifyListeners();
+        }
+      },
       onError: (err, msg) => debugPrint('agora error $err $msg'),
     ));
     await engine.enableAudio();
@@ -367,17 +526,19 @@ class RoomController extends ChangeNotifier {
         return;
       }
       _broadcaster = true;
-      micOn = true;
       await engine.updateChannelMediaOptions(const ChannelMediaOptions(clientRoleType: ClientRoleType.clientRoleBroadcaster, publishMicrophoneTrack: true));
     } else if (!shouldSpeak && _broadcaster) {
+      if (myTrack != null) {
+        myTrack = null;
+        myTrackPaused = false;
+        try {
+          await engine.stopAudioMixing();
+        } catch (_) {}
+      }
       _broadcaster = false;
-      micOn = false;
       await engine.updateChannelMediaOptions(const ChannelMediaOptions(clientRoleType: ClientRoleType.clientRoleAudience, publishMicrophoneTrack: false));
     }
-    if (_broadcaster) {
-      final mutedByAdmin = seat?.muted ?? false;
-      await engine.muteLocalAudioStream(!micOn || mutedByAdmin);
-    }
+    if (_broadcaster) await engine.muteLocalAudioStream(!micOn);
   }
 
   // ---------- actions
@@ -392,12 +553,38 @@ class RoomController extends ChangeNotifier {
     }
   }
 
-  Future<void> toggleMic() async {
-    if (mySeat == null) return;
-    micOn = !micOn;
-    await _engine?.muteLocalAudioStream(!micOn);
+  /// Turn my mic off or on. The seat shows a mic-off sign to everyone.
+  Future<String?> toggleMic() async {
+    final seat = mySeat;
+    if (seat == null) return 'Take a seat first';
+    if (seat.mutedByAdmin && !isAdmin) return 'An admin turned off your mic. Ask them to turn it back on.';
+    final turnOn = !micOn;
+    // feel instant: switch the sound now, then tell the server
+    micOn = turnOn;
     notifyListeners();
+    await _engine?.muteLocalAudioStream(!turnOn);
+    final err = await seatAction(seat.no, turnOn ? 'unmute' : 'mute');
+    if (err != null) {
+      micOn = !turnOn;
+      await _engine?.muteLocalAudioStream(turnOn);
+      notifyListeners();
+    }
+    return err;
   }
+
+  /// Mute or unmute everything I hear in the room (my mic is not affected).
+  Future<void> toggleSpeaker() async {
+    speakerOn = !speakerOn;
+    notifyListeners();
+    await _engine?.muteAllRemoteAudioStreams(!speakerOn);
+  }
+
+  /// Admin: every mic off, or every mic back on.
+  Future<String?> setAllMics(bool muted) => _call(() async {
+        final r = await session.api.post('/rooms/$rid/mics', {'muted': muted});
+        _setSeats(r['seats']);
+        notifyListeners();
+      });
 
   Future<String?> sendChat(String text) async {
     final res = await session.rt.request('room:chat', {'roomId': roomId, 'text': text});
@@ -425,6 +612,118 @@ class RoomController extends ChangeNotifier {
     }
   }
 
+  // ---------- mic queue and invites
+  Future<void> _loadQueue() async {
+    try {
+      final q = await session.api.get('/rooms/$rid/mic/queue');
+      micQueue = (q['queue'] as List).map((e) => AppUser.fromJson(Map<String, dynamic>.from(e as Map))).toList();
+      micRequested = micQueue.any((u) => u.id == session.me?.id);
+    } catch (_) {}
+  }
+
+  Future<String?> _call(Future<dynamic> Function() f) async {
+    try {
+      await f();
+      return null;
+    } catch (e) {
+      return '$e';
+    }
+  }
+
+  Future<String?> requestMic() => _call(() async {
+        await session.api.post('/rooms/$rid/mic/request');
+        micRequested = true;
+        notifyListeners();
+      });
+  Future<String?> cancelMicRequest() => _call(() async {
+        await session.api.delete('/rooms/$rid/mic/request');
+        micRequested = false;
+        notifyListeners();
+      });
+  Future<String?> approveMic(AppUser u) => _call(() => session.api.post('/rooms/$rid/mic/approve', {'sid': u.sid}));
+  Future<String?> declineMic(AppUser u) => _call(() => session.api.post('/rooms/$rid/mic/decline', {'sid': u.sid}));
+  Future<String?> inviteToMic(int sid, {int? seat}) => _call(() => session.api.post('/rooms/$rid/mic/invite', {'sid': sid, if (seat != null) 'seat': seat}));
+  Future<String?> answerInvite(bool yes) async {
+    final inv = micInvite;
+    micInvite = null;
+    notifyListeners();
+    if (!yes || inv == null) return null;
+    return _call(() => session.api.post('/rooms/$rid/mic/accept'));
+  }
+
+  // ---------- moderation
+  Future<String?> kickOut(AppUser u, int minutes) => _call(() => session.api.post('/rooms/$rid/kickout', {'sid': u.sid, 'minutes': minutes}));
+  Future<String?> silence(AppUser u, int minutes) => _call(() => session.api.post('/rooms/$rid/silence', {'sid': u.sid, 'minutes': minutes}));
+  Future<String?> blockUser(AppUser u) => _call(() => session.api.post('/rooms/$rid/blocks', {'sid': u.sid}));
+  Future<String?> clearChat() => _call(() => session.api.post('/rooms/$rid/chat/clear'));
+
+  // ---------- seat calculator, reactions, games
+  Future<String?> setCalc(bool on) => _call(() async {
+        final r = await session.api.post('/rooms/$rid/calc', {'on': on});
+        _setCalc(r);
+        notifyListeners();
+      });
+  Future<String?> react(String emoji) => _call(() => session.api.post('/rooms/$rid/seat-emoji', {'emoji': emoji}));
+  Future<String?> truthOrDare(String kind) => _call(() => session.api.post('/rooms/$rid/games/tod', {'kind': kind}));
+  void closeTod() {
+    tod = null;
+    notifyListeners();
+  }
+
+  // ---------- music (needs a seat: the song goes out through my mic stream)
+  Future<String?> pickAndPlayMusic() async {
+    if (_engine == null) return 'Voice is not connected yet';
+    if (mySeat == null) return 'Take a seat to play music';
+    final files = await FilePicker.pickFiles(type: FileType.audio);
+    if (files.isEmpty) return null;
+    final f = files.first;
+    final path = f.path;
+    if (path == null) return 'Could not open this file';
+    try {
+      await _engine!.startAudioMixing(filePath: path, loopback: false, cycle: 1);
+      await _engine!.adjustAudioMixingVolume(musicVolume);
+      myTrack = f.name.replaceAll(RegExp(r'\.[A-Za-z0-9]+$'), '');
+      myTrackPaused = false;
+      notifyListeners();
+      await _announceMusic(myTrack);
+      return null;
+    } catch (e) {
+      return 'Could not play this song ($e)';
+    }
+  }
+
+  Future<void> _announceMusic(String? title) async {
+    try {
+      await session.api.post('/rooms/$rid/music', {'title': title});
+    } catch (_) {}
+  }
+
+  Future<void> toggleMusicPause() async {
+    if (_engine == null || myTrack == null) return;
+    if (myTrackPaused) {
+      await _engine!.resumeAudioMixing();
+    } else {
+      await _engine!.pauseAudioMixing();
+    }
+    myTrackPaused = !myTrackPaused;
+    notifyListeners();
+  }
+
+  Future<void> stopMusic() async {
+    if (_engine == null || myTrack == null) return;
+    await _engine!.stopAudioMixing();
+    myTrack = null;
+    myTrackPaused = false;
+    notifyListeners();
+    await _announceMusic(null);
+  }
+
+  Future<void> setMusicVolume(int v) async {
+    musicVolume = v;
+    notifyListeners();
+    await _engine?.adjustAudioMixingVolume(v);
+  }
+
   Future<String?> sendSticker(String pack, int index) async {
     final res = await session.rt.request('room:sticker', {'roomId': roomId, 'pack': pack, 'index': index});
     return res['ok'] == true ? null : (res['error'] as String? ?? 'Sticker not sent');
@@ -442,6 +741,18 @@ class RoomController extends ChangeNotifier {
     _unsubs.clear();
     _bannerTimer?.cancel();
     _pkResultTimer?.cancel();
+    _todTimer?.cancel();
+    tod = null;
+    silencedUntil = 0;
+    micQueue = [];
+    micRequested = false;
+    micInvite = null;
+    calcOn = false;
+    calcScores = {};
+    reactions.clear();
+    nowPlaying = null;
+    nowPlayingBy = null;
+    myTrack = null;
     pk = null;
     pkResult = null;
     bags.clear();
@@ -460,6 +771,7 @@ class RoomController extends ChangeNotifier {
     lines.clear();
     speaking.clear();
     micOn = false;
+    speakerOn = true;
     _broadcaster = false;
     notifyListeners();
   }

@@ -26,6 +26,9 @@ class AppUser {
   final String? roleFrame;
   /// owner / admin of the room whose seat this user is on (seat lists only)
   final String? roomRole;
+  /// special (VIP) ID number given by the owner, shown instead of the SID
+  final int? prettyId;
+  final String? prettyStyle;
 
   AppUser({
     required this.id,
@@ -50,6 +53,8 @@ class AppUser {
     this.familyRole,
     this.roleFrame,
     this.roomRole,
+    this.prettyId,
+    this.prettyStyle,
   });
 
   factory AppUser.fromJson(Map<String, dynamic> j) => AppUser(
@@ -75,6 +80,8 @@ class AppUser {
         familyRole: (j['family'] as Map?)?['role'] as String?,
         roleFrame: j['roleFrame'] as String?,
         roomRole: j['roomRole'] as String?,
+        prettyId: j['prettyId'] == null ? null : asInt(j['prettyId']),
+        prettyStyle: j['prettyStyle'] as String?,
       );
 
   bool get isReseller => resellerType != null;
@@ -111,11 +118,15 @@ class Seat {
   final bool locked;
   final bool muted;
   final AppUser? user;
-  Seat({required this.no, required this.locked, required this.muted, this.user});
+  /// who turned the mic off: 'self' or 'admin' (null when the mic is on)
+  final String? mutedBy;
+  Seat({required this.no, required this.locked, required this.muted, this.user, this.mutedBy});
+  bool get mutedByAdmin => muted && mutedBy == 'admin';
   factory Seat.fromJson(Map<String, dynamic> j) => Seat(
         no: _i(j['no']),
         locked: j['locked'] == true,
         muted: j['muted'] == true,
+        mutedBy: j['mutedBy'] as String?,
         user: j['user'] == null ? null : AppUser.fromJson(j['user'] as Map<String, dynamic>),
       );
 }

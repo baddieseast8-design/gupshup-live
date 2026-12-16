@@ -290,6 +290,10 @@ export async function addColumns(db) {
   // first frame of an animated photo, shown once the owner is no longer SVIP6+
   await add('user_avatars', 'still_mime', (t) => t.string('still_mime', 20));
   await add('user_avatars', 'still_data', (t) => t.text('still_data'));
+  // special (VIP) ID numbers the owner hands out; shown instead of the SID
+  await add('users', 'pretty_id', (t) => t.bigInteger('pretty_id').unique());
+  await add('users', 'pretty_style', (t) => t.string('pretty_style', 12));
+  await add('users', 'pretty_until', (t) => t.timestamp('pretty_until', { useTz: true }));
   // owner settings (lucky gifts on/off, broadcast limits)
   await mk('app_settings', (t) => {
     t.string('key', 40).primary();
@@ -322,6 +326,43 @@ export async function addColumns(db) {
     t.string('mime', 20).notNullable();
     t.text('data').notNullable();
     t.bigInteger('created_ms').notNullable();
+  });
+  // room extras: seat layout, mic approval, cover photo, gift log for walls and rankings
+  await add('rooms', 'seat_count', (t) => t.integer('seat_count').notNullable().defaultTo(15));
+  // room staff: owner > supervisor (5 per room) > admin (200 per room)
+  await add('room_admins', 'role', (t) => t.string('role', 12).notNullable().defaultTo('admin'));
+  // kicked out for a while, and muted in chat for a while
+  await mk('room_kicks', (t) => {
+    t.integer('room_id').notNullable().references('rooms.id');
+    t.integer('user_id').notNullable().references('users.id');
+    t.bigInteger('until_ms').notNullable();
+    t.primary(['room_id', 'user_id']);
+  });
+  await mk('room_silences', (t) => {
+    t.integer('room_id').notNullable().references('rooms.id');
+    t.integer('user_id').notNullable().references('users.id');
+    t.bigInteger('until_ms').notNullable();
+    t.primary(['room_id', 'user_id']);
+  });
+  await add('room_seats', 'mute_by', (t) => t.string('mute_by', 8)); // self | admin
+  await add('rooms', 'mic_mode', (t) => t.string('mic_mode', 12).notNullable().defaultTo('free'));
+  await mk('room_covers', (t) => {
+    t.integer('room_id').primary().references('rooms.id');
+    t.string('mime', 20).notNullable();
+    t.text('data').notNullable();
+    t.bigInteger('updated_ms').notNullable();
+  });
+  await mk('room_gift_log', (t) => {
+    t.increments('id');
+    t.integer('room_id').notNullable().references('rooms.id');
+    t.integer('from_id').notNullable().references('users.id');
+    t.integer('to_id').notNullable().references('users.id');
+    t.string('gift_id', 40).notNullable();
+    t.integer('qty').notNullable();
+    t.bigInteger('coins').notNullable();
+    t.bigInteger('created_ms').notNullable();
+    t.index(['room_id', 'created_ms']);
+    t.index(['created_ms']);
   });
   // families
   await mk('families', (t) => {

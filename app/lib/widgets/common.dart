@@ -4,6 +4,7 @@ import '../models.dart';
 import '../theme.dart';
 import 'fx.dart';
 import 'decor.dart';
+import 'tags.dart';
 
 class Avatar extends StatelessWidget {
   const Avatar({super.key, required this.user, this.size = 44, this.ring, this.square = false});
@@ -54,40 +55,39 @@ class Pill extends StatelessWidget {
       );
 }
 
-/// Badges shown under a user name: SVIP, levels, role.
+/// Tags shown under a user name (SVIP, levels, job, family). See tags.dart.
 class UserBadges extends StatelessWidget {
-  const UserBadges({super.key, required this.user});
+  const UserBadges({super.key, required this.user, this.roomRole});
   final AppUser user;
+  final String? roomRole;
   @override
-  Widget build(BuildContext context) {
-    final roleLabel = {'owner': 'Owner', 'official': 'Official', 'superadmin': 'SuperAdmin', 'manager': 'Manager', 'bd': 'BD', 'agency': 'Agency', 'host': 'Host', 'reseller': 'Reseller'}[user.role];
-    return Wrap(spacing: 4, runSpacing: 4, children: [
-      if (user.svipLevel > 0) Pill('SVIP${user.svipLevel}', color: const Color(0xFFB91C1C), fg: const Color(0xFFFFE58A)),
-      if (user.queen) const Pill('Queen', color: Color(0xFF9F1239), fg: Color(0xFFFDE68A)),
-      if (user.familyBadge != null && user.familyBadge!.isNotEmpty) FamilyBadge(badge: user.familyBadge!, leader: user.familyRole == 'leader'),
-      Pill('Wealth ${user.wealthLevel}', color: const Color(0xFFCA8A04)),
-      Pill('Charm ${user.charmLevel}', color: const Color(0xFF15803D)),
-      if (roleLabel != null) Pill(roleLabel, color: const Color(0xFF450A0A)),
-    ]);
-  }
+  Widget build(BuildContext context) => UserTags(user: user, roomRole: roomRole);
 }
 
 /// Family tag next to a name: a small shield-like gradient chip.
 class FamilyBadge extends StatelessWidget {
-  const FamilyBadge({super.key, required this.badge, this.leader = false});
+  const FamilyBadge({super.key, required this.badge, this.leader = false, this.height = 18});
   final String badge;
   final bool leader;
+  final double height;
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+        height: height,
+        padding: EdgeInsets.symmetric(horizontal: height * 0.35),
         decoration: BoxDecoration(
           gradient: LinearGradient(colors: leader ? const [Color(0xFFF2B544), Color(0xFFE5487D)] : const [Color(0xFF27C2B0), Color(0xFF3B5BDB)]),
-          borderRadius: const BorderRadius.only(topLeft: Radius.circular(8), topRight: Radius.circular(3), bottomLeft: Radius.circular(3), bottomRight: Radius.circular(8)),
+          border: Border.all(color: Colors.white.withAlpha(90)),
+          borderRadius: BorderRadius.only(
+            topLeft: Radius.circular(height * 0.45),
+            topRight: Radius.circular(height * 0.15),
+            bottomLeft: Radius.circular(height * 0.15),
+            bottomRight: Radius.circular(height * 0.45),
+          ),
         ),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(leader ? Icons.shield : Icons.shield_outlined, size: 10, color: Colors.white),
+          Icon(leader ? Icons.shield : Icons.shield_outlined, size: height * 0.55, color: Colors.white),
           const SizedBox(width: 2),
-          Text(badge, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Colors.white)),
+          Text(badge, style: TextStyle(fontSize: height * 0.52, height: 1, fontWeight: FontWeight.w900, color: Colors.white)),
         ]),
       );
 }

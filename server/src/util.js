@@ -69,6 +69,12 @@ export function decor(u, svipActive = isActive(u.svip_until)) {
   return { frame, ride };
 }
 
+/** Special ID: shown while it lasts (no end date = forever). */
+export function prettyOf(u) {
+  const live = u.pretty_id && (!u.pretty_until || new Date(u.pretty_until).getTime() > Date.now());
+  return live ? { prettyId: Number(u.pretty_id), prettyStyle: u.pretty_style || 'gold' } : { prettyId: null, prettyStyle: null };
+}
+
 export function publicUser(u) {
   if (!u) return null;
   const svipActive = isActive(u.svip_until);
@@ -88,6 +94,7 @@ export function publicUser(u) {
     queen: isActive(u.queen_until),
     ...decor(u, svipActive),
     roleFrame: ROLE_FRAMES[u.role] || null,
+    ...prettyOf(u),
     family: u.family_id ? { badge: u.family_badge || '', role: u.family_role || 'member' } : null,
   };
 }

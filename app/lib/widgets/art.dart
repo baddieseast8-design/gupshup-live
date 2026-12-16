@@ -83,16 +83,31 @@ Widget bannerImage(String name, {BoxFit fit = BoxFit.cover}) {
 
 /// Room background art by room theme.
 String roomBackground(String? theme) {
-  switch (theme) {
-    case 'raat':
-      return 'assets/bg/room_raat.webp';
-    case 'gulab':
-      return 'assets/bg/room_gulab.webp';
-    case 'zumurrad':
-      return 'assets/bg/room_zumurrad.webp';
-    default:
-      return 'assets/bg/room_mahal.webp';
+  for (final t in roomThemes) {
+    if (t.$1 == theme) return 'assets/bg/room_${t.$1}.webp';
   }
+  return 'assets/bg/room_mahal.webp';
 }
 
-const roomThemes = [('mahal', 'Royal palace'), ('raat', 'Starry night'), ('gulab', 'Rose pink'), ('zumurrad', 'Emerald')];
+/// Moving effect drawn over each room background.
+String roomEffect(String? theme) {
+  for (final t in roomThemes) {
+    if (t.$1 == theme) return t.$3;
+  }
+  return 'dust';
+}
+
+/// (id, name, motion). Every background moves: see widgets/room_motion.dart.
+const roomThemes = [
+  ('mahal', 'Royal palace', 'dust'),
+  ('raat', 'Starry night', 'twinkle'),
+  ('gulab', 'Rose petals', 'petals'),
+  ('zumurrad', 'Fireflies', 'fireflies'),
+  ('rain', 'Rainy city', 'rain'),
+  ('galaxy', 'Shooting stars', 'meteors'),
+  ('party', 'Party lights', 'beams'),
+  ('snow', 'Snowfall', 'snow'),
+];
+
+/// Server pictures come back as /covers/.. or /banners/..; turn them into full links.
+String absUrl(String u) => u.startsWith('/') ? '$apiUrl$u' : u;

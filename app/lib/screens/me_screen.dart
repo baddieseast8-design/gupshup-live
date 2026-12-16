@@ -23,6 +23,7 @@ import '../widgets/common.dart';
 import 'admin_screen.dart';
 import 'svip_screen.dart';
 import '../widgets/decor.dart';
+import '../widgets/tags.dart';
 
 class MeScreen extends StatelessWidget {
   const MeScreen({super.key});
@@ -48,22 +49,11 @@ class MeScreen extends StatelessWidget {
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(me.name, style: display(24, color: me.svipLevel > 0 ? nameColor(me) : AppColors.zari)),
-                    InkWell(
-                      onTap: () {
-                        Clipboard.setData(ClipboardData(text: '${me.sid}'));
-                        toast(context, 'SID copied');
-                      },
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 4),
-                        child: Text('SID ${me.sid}  ⧉', style: const TextStyle(color: Color(0xFFF5D0C5), fontWeight: FontWeight.w700)),
-                      ),
-                    ),
+                    TagsAndId(user: me),
                   ]),
                 ),
                 IconButton(tooltip: 'Profile edit', icon: const Icon(Icons.edit), onPressed: () => _editProfile(context, s)),
               ]),
-              const SizedBox(height: 10),
-              UserBadges(user: me),
               const SizedBox(height: 14),
               Row(children: [
                 _count('Follow', c['follow']),

@@ -291,7 +291,7 @@
     view.innerHTML = `
       <form id="userSearch" class="row card"><input name="q" placeholder="Name or SID" style="flex:1"><button class="btn gold">Search</button></form>
       <div class="card" style="margin-top:14px"><div class="table-wrap"><table>
-        <thead><tr><th>User</th><th>Role</th><th>Gold</th><th>SVIP</th><th>Reseller</th><th>Status</th><th></th></tr></thead>
+        <thead><tr><th>User</th><th>Special ID</th><th>Role</th><th>Gold</th><th>SVIP</th><th>Reseller</th><th>Status</th><th></th></tr></thead>
         <tbody id="userRows"></tbody></table></div></div>`;
     let rows = [];
     let lastQ = '';
@@ -302,11 +302,12 @@
       $('#userRows').innerHTML = rows.map((u) => `
         <tr>
           <td>${av(u)}${esc(u.name)} <span class="muted small">SID ${u.sid}</span></td>
+          <td>${u.prettyId ? `<span class="pill ok">★ ${u.prettyId}</span>` : '—'}</td>
           <td>${roleName[u.role] || esc(u.role)}</td><td>${fmt(u.coins)}</td><td>${u.svipLevel ? 'SVIP' + u.svipLevel : '—'}</td>
           <td>${u.resellerType ? esc(u.resellerType) : '—'}</td>
           <td><span class="pill ${u.banned ? 'no' : 'ok'}">${u.banned ? 'Banned' : 'Active'}</span></td>
           <td>${u.role === 'owner' ? '' : `<button class="btn gold small" data-manage="${u.sid}">Manage</button>`}</td>
-        </tr>`).join('') || '<tr><td colspan="7" class="muted">No users found</td></tr>';
+        </tr>`).join('') || '<tr><td colspan="8" class="muted">No users found</td></tr>';
       view.querySelectorAll('[data-manage]').forEach((b) => b.addEventListener('click', () => manageUser(rows.find((u) => String(u.sid) === b.dataset.manage), () => load())));
     };
     $('#userSearch').addEventListener('submit', (e) => { e.preventDefault(); load(e.target.q.value.trim()); });
@@ -326,6 +327,13 @@
           <label>Coins (use minus to take away)<input name="amount" type="number" required placeholder="50000"></label>
           <label>Note (optional)<input name="note" maxlength="120" placeholder="Event prize"></label>
           <button class="btn gold">Send coins</button>
+        </form>
+        <form data-f="pretty" class="form">
+          <label>Special ID number${u.prettyId ? ` (now ★ ${u.prettyId})` : ''}<input name="prettyId" type="number" min="1" placeholder="888888" value="${u.prettyId || ''}"></label>
+          <label>Style<select name="style"><option value="gold">Gold</option><option value="diamond" ${u.prettyStyle === 'diamond' ? 'selected' : ''}>Diamond</option><option value="royal" ${u.prettyStyle === 'royal' ? 'selected' : ''}>Royal</option></select></label>
+          <label>Days (0 = forever)<input name="days" type="number" min="0" max="3650" value="0"></label>
+          <button class="btn gold">Give special ID</button>
+          ${u.prettyId ? '<button type="button" class="link" data-unpretty>Remove special ID</button>' : ''}
         </form>
         <form data-f="svip" class="form">
           <label>SVIP level<select name="level">${levels}</select></label>
@@ -362,12 +370,18 @@
         if (!amount) return toast('Enter an amount');
         if (amount < 0 && !confirm(`Take ${fmt(-amount)} coins from ${u.name}?`)) return;
         send('coins', { amount, note: v.note || undefined }, amount > 0 ? `${fmt(amount)} coins sent` : `${fmt(-amount)} coins taken`);
+      } else if (f.dataset.f === 'pretty') {
+        const n = Number(v.prettyId);
+        if (!n) return toast('Enter the ID number');
+        send('pretty', { prettyId: n, style: v.style, days: Number(v.days || 0) }, `Special ID ${n} given`);
       } else if (f.dataset.f === 'svip') {
         send('svip', { level: Number(v.level), days: Number(v.days || 30) }, Number(v.level) ? `SVIP${v.level} set` : 'SVIP removed');
       } else {
         send('reseller', { type: v.type, bondUsd: Number(v.bondUsd || 0) }, v.type === 'none' ? 'Reseller removed' : 'Reseller saved');
       }
     }));
+    const un = box.querySelector('[data-unpretty]');
+    if (un) un.addEventListener('click', () => send('pretty', { prettyId: null }, 'Special ID removed'));
     box.querySelector('[data-ban]').addEventListener('click', () => {
       if (!u.banned && !confirm(`Ban ${u.name} (SID ${u.sid})? They are logged out at once.`)) return;
       send('ban', { banned: !u.banned }, u.banned ? 'ID unbanned' : 'ID banned');

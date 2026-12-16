@@ -6,6 +6,7 @@ import { diamondsForCoins } from '../policy.js';
 import { verifyPlayPurchase } from '../play.js';
 import { grantItem } from './store.js';
 import { getSettings, broadcast } from '../settings.js';
+import { recordRoomGift } from './roomfun.js';
 
 const DAY = 86400e3;
 
@@ -44,6 +45,7 @@ export function giftRoutes(db, rt) {
     const per = gift.price * body.qty;
     const total = per * receivers.length;
     const results = [];
+    const logged = [];
     const balance = await db.transaction(async (trx) => {
       let bal = await changeBalance(trx, req.user.id, 'coins', -total, 'gift_send', `${gift.id}x${body.qty}`);
       await trx('users').where({ id: req.user.id }).increment('wealth_exp', total);
@@ -61,6 +63,7 @@ export function giftRoutes(db, rt) {
           gift_id: gift.id, qty: body.qty, coins: per, diamonds, win, created_ms: Date.now(),
         });
         results.push({ to: publicUser(u), win });
+        logged.push({ toId: u.id, coins: per });
       }
       if (room) await trx('rooms').where({ id: room.id }).increment({ exp: total, total_gifts: total });
       return bal;
@@ -68,8 +71,9 @@ export function giftRoutes(db, rt) {
 
     if (room && rt.pk) {
       const seats = await db('room_seats').where({ room_id: room.id }).whereIn('user_id', receivers.map((u) => u.id));
-      rt.pk.gift(room.id, req.user, receivers, per, new Map(seats.map((s) => [s.user_id, s.seat_no])));
+      rt.pk.gift(room.id, req.user, receivers, per, new Map(seats.map((s) => [s.user_id, s.seat_no])), room.seat_count || 15);
     }
+    if (room) await recordRoomGift(db, rt, room, req.user, logged, gift, body.qty);
     const sender = publicUser(req.user);
     const where = room ? { rid: Number(room.rid), title: room.title } : null;
     if (room) {

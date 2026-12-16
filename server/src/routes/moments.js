@@ -27,7 +27,7 @@ export function momentImageRoute(db) {
 export default function momentRoutes(db, rt) {
   const r = Router();
 
-  const userCols = ['u.id as uid', 'u.sid', 'u.name', 'u.avatar', 'u.svip_level', 'u.svip_until', 'u.queen_until', 'u.wealth_exp', 'u.charm_exp', 'u.role', 'u.country', 'u.gender', 'u.frame_id', 'u.frame_until', 'u.family_id', 'u.family_role', 'u.family_badge'];
+  const userCols = ['u.id as uid', 'u.sid', 'u.name', 'u.avatar', 'u.svip_level', 'u.svip_until', 'u.pretty_id', 'u.pretty_style', 'u.pretty_until', 'u.queen_until', 'u.wealth_exp', 'u.charm_exp', 'u.role', 'u.country', 'u.gender', 'u.frame_id', 'u.frame_until', 'u.family_id', 'u.family_role', 'u.family_badge'];
   const shape = (m, liked) => ({
     id: m.id,
     user: publicUser({ ...m, id: m.uid }),

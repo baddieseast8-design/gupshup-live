@@ -24,6 +24,7 @@ import { bannerRoute } from './routes/panel.js';
 import { resetSettingsCache } from './settings.js';
 import familyRoutes from './routes/family.js';
 import pkRoutes, { makePk } from './routes/pk.js';
+import { roomFunRoutes, coverRoute } from './routes/roomfun.js';
 import panelRoutes, { seedOwner } from './routes/panel.js';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -47,13 +48,14 @@ export async function createApp({ db = makeDb(), sendSms = defaultSendSms } = {}
   // profile pictures (animated GIFs) need a bigger body than everything else
   const bigJson = express.json({ limit: '4mb' });
   const json = express.json({ limit: '1mb' });
-  app.use((req, res, next) => (req.path === '/users/me/avatar' || req.path === '/panel/api/banners' ? bigJson : json)(req, res, next));
+  app.use((req, res, next) => (req.path === '/users/me/avatar' || req.path === '/panel/api/banners' || /^\/rooms\/\d+\/cover$/.test(req.path) ? bigJson : json)(req, res, next));
 
   app.get('/health', (_req, res) => res.json({ ok: true }));
   app.use('/auth', authRoutes(db, { sendSms }));
 
   const auth = authRequired(db);
   app.use('/users', auth, userRoutes(db));
+  app.use('/rooms', auth, roomFunRoutes(db, rt));
   app.use('/rooms', auth, roomRoutes(db, rt));
   app.use('/rooms', auth, pkRoutes(db, rt));
   app.use('/rooms', auth, bagRoutes(db, rt));
@@ -71,6 +73,7 @@ export async function createApp({ db = makeDb(), sendSms = defaultSendSms } = {}
   app.use('/moments', momentImageRoute(db));
   app.use('/avatars', avatarRoute(db));
   app.use('/banners', bannerRoute(db));
+  app.use('/covers', coverRoute(db));
   app.use('/moments', auth, momentRoutes(db, rt));
   app.use('/families', auth, familyRoutes(db, rt));
   app.use('/panel/api', panelRoutes(db, rt));

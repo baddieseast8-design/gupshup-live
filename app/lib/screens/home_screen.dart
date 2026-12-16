@@ -1,3 +1,4 @@
+import '../widgets/tags.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -9,6 +10,8 @@ import '../widgets/fx.dart';
 import 'offers.dart';
 import 'tasks_screen.dart';
 import 'shell.dart';
+import '../widgets/art.dart';
+import '../widgets/room_extras.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -17,13 +20,14 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  static const _tabs = [('mine', 'My'), ('popular', 'Popular'), ('new', 'New')];
+  static const _tabs = [('mine', 'My'), ('popular', 'Popular'), ('top', 'Top'), ('new', 'New')];
   static const _countries = [(null, 'Hot'), ('PK', 'Pakistan'), ('SA', 'Saudi Arabia'), ('AE', 'UAE'), ('US', 'USA'), ('IN', 'India'), ('AF', 'Afghanistan')];
   static const _boards = [('charm', 'Charm', Color(0xFF3B1E7A)), ('wealth', 'Wealth', Color(0xFF6B3F0C)), ('room', 'Rooms', Color(0xFF123A5A))];
 
   String _tab = 'popular';
   String? _country;
   List<RoomCard> _rooms = [];
+  Map<int, int> _topCoins = {};
   bool _loading = true;
   int _board = 0;
   List<Map<String, dynamic>> _top = [];
@@ -50,8 +54,17 @@ class _HomeScreenState extends State<HomeScreen> {
     final api = context.read<Session>().api;
     setState(() => _loading = true);
     try {
-      final res = await api.get('/rooms', {'tab': _tab, if (_country != null) 'country': _country});
-      _rooms = (res['rooms'] as List).map((e) => RoomCard.fromJson(Map<String, dynamic>.from(e as Map))).toList();
+      if (_tab == 'top') {
+        // rooms that got the most gifts today, with their score
+        final res = await api.get('/rooms/top', {'period': 'day'});
+        final list = (res['rooms'] as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+        _rooms = list.map((e) => RoomCard.fromJson(Map<String, dynamic>.from(e['room'] as Map))).toList();
+        _topCoins = {for (final e in list) asInt((e['room'] as Map)['rid']): asInt(e['coins'])};
+      } else {
+        final res = await api.get('/rooms', {'tab': _tab, if (_country != null) 'country': _country});
+        _rooms = (res['rooms'] as List).map((e) => RoomCard.fromJson(Map<String, dynamic>.from(e as Map))).toList();
+        _topCoins = {};
+      }
     } catch (e) {
       if (mounted) toast(context, e.toString());
     }
@@ -235,7 +248,7 @@ class _HomeScreenState extends State<HomeScreen> {
               duration: Duration(milliseconds: 350 + 60 * (i % 8)),
               curve: Curves.easeOutCubic,
               builder: (_, v, child) => Opacity(opacity: v, child: Transform.translate(offset: Offset(0, 24 * (1 - v)), child: child)),
-              child: _RoomTile(room: _rooms[i]),
+              child: _RoomTile(room: _rooms[i], rank: _tab == 'top' ? i + 1 : null, coins: _topCoins[_rooms[i].rid]),
             );
           },
         ),
@@ -257,8 +270,10 @@ class _HomeScreenState extends State<HomeScreen> {
 }
 
 class _RoomTile extends StatelessWidget {
-  const _RoomTile({required this.room});
+  const _RoomTile({required this.room, this.rank, this.coins});
   final RoomCard room;
+  final int? rank;
+  final int? coins;
   @override
   Widget build(BuildContext context) {
     final color = avatarColors[room.rid % avatarColors.length];
@@ -273,7 +288,7 @@ class _RoomTile extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: Stack(fit: StackFit.expand, children: [
           room.cover != null
-              ? Image.network(room.cover!, fit: BoxFit.cover)
+              ? Image.network(absUrl(room.cover!), fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox())
               : Container(
                   decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [color, color.withAlpha(90)])),
                   alignment: const Alignment(0, -0.25),
@@ -299,6 +314,19 @@ class _RoomTile extends StatelessWidget {
             ),
           ),
           if (room.locked) const Positioned(right: 10, top: 10, child: Icon(Icons.lock_rounded, size: 18)),
+          if (rank != null)
+            Positioned(
+              right: 8,
+              top: room.locked ? 34 : 8,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(colors: rank! <= 3 ? const [Color(0xFFFFD86B), Color(0xFFE08A00)] : const [Color(0xFF6D3FD8), Color(0xFF3B1E7A)]),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text('#$rank${coins == null ? '' : '  ${shortNum(coins!)}'}', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: rank! <= 3 ? const Color(0xFF3A2400) : Colors.white)),
+              ),
+            ),
           Positioned(
             left: 10,
             right: 10,
@@ -307,7 +335,7 @@ class _RoomTile extends StatelessWidget {
               Text(room.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: display(17)),
               const SizedBox(height: 4),
               Row(children: [
-                Pill('Lv ${room.level}', color: AppColors.violet),
+                RoomLevelBadge(level: room.level, height: 17),
                 const SizedBox(width: 6),
                 Pill(room.country, color: const Color(0xFF1F7A3F), fontSize: 10),
                 const SizedBox(width: 6),
@@ -341,7 +369,7 @@ class _RoomSearch extends SearchDelegate<void> {
         if (users.isEmpty) return const Center(child: Text('Nothing found'));
         return ListView(children: [
           for (final u in users)
-            ListTile(leading: Avatar(user: u), title: Text(u.name, style: TextStyle(color: nameColor(u))), subtitle: Text('SID ${u.sid}')),
+            ListTile(leading: FramedAvatar(user: u, size: 44), title: Text(u.name, style: TextStyle(color: nameColor(u), fontWeight: FontWeight.w700)), subtitle: TagsAndId(user: u)),
         ]);
       },
     );

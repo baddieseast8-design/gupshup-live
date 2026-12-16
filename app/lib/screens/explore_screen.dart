@@ -1,3 +1,4 @@
+import '../widgets/tags.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../models.dart';
@@ -96,7 +97,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                               ]),
                             ),
                             title: Text(u.name, style: TextStyle(color: nameColor(u), fontWeight: FontWeight.w700)),
-                            subtitle: UserBadges(user: u),
+                            subtitle: UserTags(user: u, compact: true),
                             trailing: Text(fmt(asInt(it['score'])), style: const TextStyle(color: AppColors.gold, fontWeight: FontWeight.w700)),
                           );
                         },

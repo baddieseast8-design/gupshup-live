@@ -217,7 +217,7 @@ class _StoreScreenState extends State<StoreScreen> {
 
   /// Plays the entry banner once over the screen so the buyer can see it.
   Future<void> _playEntry(AppUser me, String rideId) async {
-    final demo = AppUser(id: me.id, sid: me.sid, name: me.name, avatar: me.avatar, svipLevel: me.svipLevel, queen: me.queen, frame: me.frame, ride: rideId, roleFrame: me.roleFrame);
+    final demo = AppUser(id: me.id, sid: me.sid, name: me.name, avatar: me.avatar, svipLevel: me.svipLevel, queen: me.queen, frame: me.frame, ride: rideId, roleFrame: me.roleFrame, prettyId: me.prettyId, prettyStyle: me.prettyStyle);
     await showGeneralDialog(
       context: context,
       barrierDismissible: true,

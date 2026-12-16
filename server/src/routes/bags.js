@@ -56,7 +56,7 @@ export default function bagRoutes(db, rt) {
     const room = await roomOf(req.params.rid);
     const rows = await db('lucky_bags as b').join('users as u', 'u.id', 'b.sender_id')
       .where('b.room_id', room.id).where({ 'b.settled': false }).where('b.expires_ms', '>', Date.now()).where('b.remaining_parts', '>', 0)
-      .select('b.*', 'u.id as uid', 'u.sid', 'u.name', 'u.avatar', 'u.svip_level', 'u.svip_until', 'u.queen_until', 'u.wealth_exp', 'u.charm_exp', 'u.role', 'u.country', 'u.gender', 'u.frame_id', 'u.frame_until');
+      .select('b.*', 'u.id as uid', 'u.sid', 'u.name', 'u.avatar', 'u.svip_level', 'u.svip_until', 'u.pretty_id', 'u.pretty_style', 'u.pretty_until', 'u.queen_until', 'u.wealth_exp', 'u.charm_exp', 'u.role', 'u.country', 'u.gender', 'u.frame_id', 'u.frame_until');
     const mine = new Set((await db('lucky_bag_grabs').where({ user_id: req.user.id }).whereIn('bag_id', rows.map((b) => b.id))).map((g) => g.bag_id));
     res.json({ bags: rows.map((b) => ({ ...shape(b, publicUser({ ...b, id: b.uid })), grabbed: mine.has(b.id) })), coins: BAG_COINS, parts: BAG_PARTS });
   }));

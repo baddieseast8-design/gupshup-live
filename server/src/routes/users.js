@@ -140,13 +140,15 @@ export default function userRoutes(db) {
     const q = String(req.query.q || '').trim();
     if (!q) return res.json({ users: [] });
     const rows = await db('users')
-      .where((b) => { if (/^\d+$/.test(q)) b.where('sid', Number(q)); else b.where('name', 'like', `%${q}%`); })
+      .where((b) => { if (/^\d+$/.test(q)) b.where('sid', Number(q)).orWhere('pretty_id', Number(q)); else b.where('name', 'like', `%${q}%`); })
       .limit(30);
     res.json({ users: rows.map(publicUser) });
   }));
 
   r.get('/:sid', wrap(async (req, res) => {
-    const u = await db('users').where({ sid: Number(req.params.sid) }).first();
+    // a special ID finds its owner too
+    const n = Number(req.params.sid);
+    const u = (await db('users').where({ sid: n }).first()) || (await db('users').where({ pretty_id: n }).first());
     if (!u) throw new HttpError(404, 'User not found');
     // SVIP7+ visit in secret: nothing is recorded in the other person's visitor list
     if (u.id !== req.user.id && svipOf(req.user) < SECRET_VISIT_SVIP) {

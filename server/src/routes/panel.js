@@ -230,7 +230,7 @@ export default function panelRoutes(db, rt) {
     ownerOnly(req);
     const q = String(req.query.q || '').trim();
     let query = db('users').orderBy('id', 'desc').limit(50);
-    if (q) query = /^\d+$/.test(q) ? query.where({ sid: Number(q) }) : query.where('name', 'like', `%${q}%`);
+    if (q) query = /^\d+$/.test(q) ? query.where((b) => b.where({ sid: Number(q) }).orWhere({ pretty_id: Number(q) })) : query.where('name', 'like', `%${q}%`);
     const rows = await query;
     res.json({ users: rows.map((u) => ({ ...privateUser(u), banned: !!u.banned })) });
   }));
@@ -289,6 +289,32 @@ export default function panelRoutes(db, rt) {
       await db('users').where({ id: u.id }).update({ reseller_type: body.type, reseller_bond_usd: body.bondUsd, reseller_suspended: false, reseller_cancelled_ms: null });
       await sysMessage(u.id, `You are now a ${body.type} reseller. Open the Earnings center to sell gold.`);
     }
+    res.json({ ok: true, user: await fresh(u.id) });
+  }));
+
+  // special (VIP) ID number: 1 to 12 digits, unique, not someone else's real ID
+  r.post('/users/:sid/pretty', wrap(async (req, res) => {
+    ownerOnly(req);
+    const body = z.object({
+      prettyId: z.number().int().min(1).max(999_999_999_999).nullable(),
+      style: z.enum(['gold', 'diamond', 'royal']).default('gold'),
+      days: z.number().int().min(0).max(3650).default(0), // 0 = forever
+    }).parse(req.body);
+    const u = await userBySid(req.params.sid);
+    if (body.prettyId === null) {
+      await db('users').where({ id: u.id }).update({ pretty_id: null, pretty_style: null, pretty_until: null });
+      return res.json({ ok: true, user: await fresh(u.id) });
+    }
+    const n = body.prettyId;
+    const taken = await db('users').whereNot({ id: u.id }).where((b) => b.where({ pretty_id: n }).orWhere({ sid: n })).first('id', 'pretty_until', 'pretty_id');
+    if (taken) {
+      const expired = taken.pretty_id === n && taken.pretty_until && new Date(taken.pretty_until).getTime() <= Date.now();
+      if (!expired) throw new HttpError(409, 'This ID is already in use');
+      await db('users').where({ id: taken.id }).update({ pretty_id: null, pretty_style: null, pretty_until: null });
+    }
+    const until = body.days ? new Date(Date.now() + body.days * 86400e3) : null;
+    await db('users').where({ id: u.id }).update({ pretty_id: n, pretty_style: body.style, pretty_until: until });
+    await sysMessage(u.id, `You received the special ID ${n}${body.days ? ` for ${body.days} days` : ''} from the Pizzu team.`);
     res.json({ ok: true, user: await fresh(u.id) });
   }));
 

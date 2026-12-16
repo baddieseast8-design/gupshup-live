@@ -6,7 +6,11 @@ import { wrap, HttpError, publicUser } from '../util.js';
 // Seat 0 is the host and stays neutral. Gifts to a seated player score for that
 // player's team while the PK is running. State lives in memory (one server).
 export const PK_MINUTES = [3, 5, 10];
-export const teamOfSeat = (no) => (no >= 1 && no <= 7 ? 'red' : no >= 8 && no <= 14 ? 'blue' : null);
+// With fewer seats the teams shrink: 10 seats -> 1-5 vs 6-10, 5 seats -> 1-2 vs 3-4.
+export const teamOfSeat = (no, count = 15) => {
+  const half = Math.floor(count / 2);
+  return no >= 1 && no <= half ? 'red' : no > half && no <= half * 2 ? 'blue' : null;
+};
 
 export function makePk(rt) {
   const battles = new Map(); // roomId -> state
@@ -52,12 +56,12 @@ export function makePk(rt) {
     },
     stop: (roomId) => finish(roomId),
     /** seatsByUser: Map(userId -> seat no). Called after a room gift is saved. */
-    gift(roomId, sender, receivers, perReceiver, seatsByUser) {
+    gift(roomId, sender, receivers, perReceiver, seatsByUser, seatCount = 15) {
       const b = battles.get(roomId);
       if (!b || b.ended || Date.now() > b.endsMs) return;
       let changed = false;
       for (const u of receivers) {
-        const team = teamOfSeat(seatsByUser.get(u.id));
+        const team = teamOfSeat(seatsByUser.get(u.id), seatCount);
         if (!team) continue;
         b[team] += perReceiver;
         const s = b.supporters[team].get(sender.id) || { user: publicUser(sender), gold: 0 };

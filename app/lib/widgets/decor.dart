@@ -45,17 +45,19 @@ const imageFrames = <String, List<Color>>{
   'role_agency': [Color(0xFFDB2777), Color(0xFFF3B7A6)],
   'role_host': [Color(0xFFF43F5E), Color(0xFFF2B544)],
   'role_room_owner': [Color(0xFFF2B544), Color(0xFF3A2A10)],
+  'role_room_super': [Color(0xFF7C3AED), Color(0xFFF2B544)],
   'role_room_admin': [Color(0xFF0D9488), Color(0xFFE5E7EB)],
 };
 /// frame size / avatar size for each picture frame (matches the artwork)
-const imageFrameOuter = <String, double>{'role_official': 1.8, 'role_superadmin': 1.62, 'role_manager': 1.65, 'role_bd': 1.6, 'role_agency': 1.7, 'role_host': 1.62, 'role_room_owner': 1.62, 'role_room_admin': 1.78, 'f_gulab': 1.6, 'f_dil': 1.62, 'f_sitare': 1.62, 'f_heera': 1.66, 'f_azdaha': 1.7};
+const imageFrameOuter = <String, double>{'role_official': 1.8, 'role_superadmin': 1.62, 'role_manager': 1.65, 'role_bd': 1.6, 'role_agency': 1.7, 'role_host': 1.62, 'role_room_owner': 1.62, 'role_room_super': 1.78, 'role_room_admin': 1.62, 'f_gulab': 1.6, 'f_dil': 1.62, 'f_sitare': 1.62, 'f_heera': 1.66, 'f_azdaha': 1.7};
 
 /// Frame a room gives its owner and supervisors while they sit in it.
-String? roomRoleFrame(String? roomRole) => roomRole == 'owner'
-    ? 'role_room_owner'
-    : roomRole == 'admin'
-        ? 'role_room_admin'
-        : null;
+String? roomRoleFrame(String? roomRole) => switch (roomRole) {
+      'owner' => 'role_room_owner',
+      'supervisor' => 'role_room_super',
+      'admin' => 'role_room_admin',
+      _ => null,
+    };
 
 bool hasFrameArt(String? id) => id != null && (frameLooks.containsKey(id) || imageFrames.containsKey(id));
 

@@ -110,6 +110,8 @@ export function createRealtime(httpServer, db) {
       const msg = String(text || '').trim().slice(0, 300);
       if (!msg) return ack({ ok: false });
       if (Date.now() - socket.data.lastChat < 800) return ack({ ok: false, error: 'Slow down a little' });
+      const hush = await db('room_silences').where({ room_id: roomId, user_id: uid }).where('until_ms', '>', Date.now()).first();
+      if (hush) return ack({ ok: false, error: `An admin muted you in chat. ${Math.ceil((Number(hush.until_ms) - Date.now()) / 60000)} min left` });
       socket.data.lastChat = Date.now();
       const user = await db('users').where({ id: uid }).first();
       rt.emitRoom(roomId, 'chat', { user: publicUser(user), text: msg, at: Date.now() });

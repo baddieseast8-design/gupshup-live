@@ -666,3 +666,254 @@ test('lucky bags: drop, countdown, random grabs add up, no double grab, refund',
   const list = await api(people[3]).get(`/rooms/${rm.rid}/bags`);
   assert.equal(list.body.bags.length, 0);
 });
+
+test('owner gives special (VIP) ID numbers', async () => {
+  process.env.OWNER_LOGIN = 'owner01';
+  process.env.OWNER_PASSWORD = 'secret-123';
+  const lo = await request(ctx.app).post('/panel/api/login').send({ login: 'owner01', password: 'secret-123' });
+  const OWN = { token: lo.body.token };
+  const A = await guest('PrettyA');
+  const B = await guest('PrettyB');
+  const give = await api(OWN).post(`/panel/api/users/${A.user.sid}/pretty`, { prettyId: 888, style: 'diamond' });
+  assert.equal(give.status, 200, JSON.stringify(give.body));
+  assert.equal(give.body.user.prettyId, 888);
+  assert.equal(give.body.user.prettyStyle, 'diamond');
+  // unique, and cannot copy someone else's real ID
+  assert.equal((await api(OWN).post(`/panel/api/users/${B.user.sid}/pretty`, { prettyId: 888 })).status, 409);
+  assert.equal((await api(OWN).post(`/panel/api/users/${B.user.sid}/pretty`, { prettyId: A.user.sid })).status, 409);
+  // everyone sees it, and it finds the user
+  assert.equal((await api(B).get(`/users/${A.user.sid}`)).body.user.prettyId, 888);
+  assert.equal((await api(B).get('/users/888')).body.user.sid, A.user.sid);
+  assert.ok((await api(B).get('/users/search?q=888')).body.users.find((u) => u.sid === A.user.sid));
+  // a timed one runs out, and then the number is free again
+  const t = await api(OWN).post(`/panel/api/users/${B.user.sid}/pretty`, { prettyId: 7777, style: 'royal', days: 1 });
+  assert.equal(t.body.user.prettyId, 7777);
+  await ctx.db('users').where({ id: B.user.id }).update({ pretty_until: new Date(Date.now() - 1000) });
+  assert.equal((await api(A).get(`/users/${B.user.sid}`)).body.user.prettyId, null);
+  assert.equal((await api(OWN).post(`/panel/api/users/${A.user.sid}/pretty`, { prettyId: 7777, style: 'gold' })).status, 200);
+  // remove
+  assert.equal((await api(OWN).post(`/panel/api/users/${A.user.sid}/pretty`, { prettyId: null })).body.user.prettyId, null);
+  assert.equal((await api(A).post(`/panel/api/users/${B.user.sid}/pretty`, { prettyId: 5 })).status, 403);
+});
+
+test('room extras: seat layout, mic queue + invite, calculator, gift wall, ranking, top rooms, games, cover', async () => {
+  const O = await guest('ExtraOwner');
+  const U = await guest('ExtraUser');
+  const V = await guest('ExtraUser2');
+  const F = await guest('ExtraFan');
+  await ctx.db('users').where({ id: F.user.id }).update({ coins: 100000 });
+  const rm = (await api(O).post('/rooms', { title: 'Extras room' })).body.room;
+  const socks = {};
+  for (const [k, who] of Object.entries({ O, U, V, F })) {
+    const s = await connect(who);
+    socks[k] = s;
+    const e = await api(who).post(`/rooms/${rm.rid}/enter`);
+    assert.ok((await emit(s, 'room:join', { ticket: e.body.ticket })).ok);
+  }
+  // seat layouts: only 5/10/15, removed seats come off the mic
+  assert.equal((await api(O).patch(`/rooms/${rm.rid}`, { seatCount: 8 })).status, 400);
+  assert.equal((await api(U).post(`/rooms/${rm.rid}/seats/12/take`)).status, 200);
+  assert.equal((await api(O).patch(`/rooms/${rm.rid}`, { seatCount: 10, micMode: 'approval' })).status, 200);
+  let d = (await api(U).get(`/rooms/${rm.rid}`)).body;
+  assert.equal(d.room.seatCount, 10);
+  assert.equal(d.room.micMode, 'approval');
+  assert.ok(!d.seats.find((s) => s.user && s.user.sid === U.user.sid));
+  assert.equal((await api(U).post(`/rooms/${rm.rid}/seats/12/take`)).status, 400);
+  // approval mode: must request; owner approves -> seated
+  const blocked = await api(U).post(`/rooms/${rm.rid}/seats/3/take`);
+  assert.equal(blocked.status, 403);
+  const q = once(socks.O, 'mic:queue', (x) => x.queue.length === 1);
+  assert.equal((await api(U).post(`/rooms/${rm.rid}/mic/request`)).status, 200);
+  assert.equal((await q).queue[0].sid, U.user.sid);
+  assert.equal((await api(V).post(`/rooms/${rm.rid}/mic/approve`, { sid: U.user.sid })).status, 403);
+  const ok = once(socks.U, 'mic:approved');
+  assert.equal((await api(O).post(`/rooms/${rm.rid}/mic/approve`, { sid: U.user.sid })).status, 200);
+  await ok;
+  d = (await api(U).get(`/rooms/${rm.rid}`)).body;
+  assert.ok(d.seats.find((s) => s.user && s.user.sid === U.user.sid));
+  assert.equal((await api(U).get(`/rooms/${rm.rid}/mic/queue`)).body.queue.length, 0);
+  // invite: V gets an invite to seat 7 and accepts
+  const inv = once(socks.V, 'mic:invite');
+  assert.equal((await api(O).post(`/rooms/${rm.rid}/mic/invite`, { sid: V.user.sid, seat: 7 })).status, 200);
+  assert.equal((await inv).seat, 7);
+  assert.equal((await api(V).post(`/rooms/${rm.rid}/mic/accept`)).status, 200);
+  d = (await api(V).get(`/rooms/${rm.rid}`)).body;
+  assert.equal(d.seats.find((s) => s.no === 7).user.sid, V.user.sid);
+  assert.equal((await api(V).post(`/rooms/${rm.rid}/mic/accept`)).status, 400); // used up
+  // calculator counts gifts per seat user
+  assert.equal((await api(U).post(`/rooms/${rm.rid}/calc`, { on: true })).status, 403);
+  assert.equal((await api(O).post(`/rooms/${rm.rid}/calc`, { on: true })).status, 200);
+  const calc = once(socks.O, 'calc', (x) => x.scores[V.user.sid] > 0);
+  const gifts = (await api(F).get('/gifts')).body.gifts.filter((x) => x.type !== 'lucky');
+  const [g1, g2] = gifts;
+  assert.equal((await api(F).post('/gifts/send', { giftId: g1.id, qty: 3, toSids: [V.user.sid, U.user.sid], rid: rm.rid })).status, 200);
+  assert.equal((await calc).scores[V.user.sid], g1.price * 3);
+  assert.equal((await api(F).post('/gifts/send', { giftId: g2.id, qty: 1, toSids: [V.user.sid], rid: rm.rid })).status, 200);
+  d = (await api(O).get(`/rooms/${rm.rid}`)).body;
+  assert.equal(d.room.calc.on, true);
+  assert.equal(d.room.calc.scores[V.user.sid], g1.price * 3 + g2.price);
+  // gift wall + room ranking + top rooms
+  const wall = (await api(U).get(`/rooms/${rm.rid}/giftwall`)).body.gifts;
+  assert.equal(wall.find((x) => x.giftId === g1.id).qty, 6);
+  assert.equal(wall.find((x) => x.giftId === g2.id).qty, 1);
+  const rank = (await api(U).get(`/rooms/${rm.rid}/ranking?period=week`)).body.ranking;
+  assert.equal(rank[0].user.sid, F.user.sid);
+  assert.equal(rank[0].coins, g1.price * 6 + g2.price);
+  const top = (await api(U).get('/rooms/top?period=day')).body.rooms;
+  const mine = top.find((x) => x.room.rid === rm.rid);
+  assert.ok(mine);
+  assert.equal(mine.coins, g1.price * 6 + g2.price);
+  assert.equal(mine.room.seatCount, 10);
+  // Truth or Dare picks someone on the mic
+  const tod = once(socks.F, 'game:tod');
+  const t = await api(O).post(`/rooms/${rm.rid}/games/tod`, { kind: 'dare' });
+  assert.equal(t.status, 200, JSON.stringify(t.body));
+  assert.equal((await tod).kind, 'dare');
+  assert.ok([U.user.sid, V.user.sid].includes(t.body.user.sid));
+  assert.equal((await api(O).post(`/rooms/${rm.rid}/games/tod`)).status, 429);
+  // seat emoji and music need a seat
+  assert.equal((await api(F).post(`/rooms/${rm.rid}/seat-emoji`, { emoji: 'laugh' })).status, 403);
+  const em = once(socks.F, 'seat:emoji');
+  assert.equal((await api(V).post(`/rooms/${rm.rid}/seat-emoji`, { emoji: 'laugh' })).status, 200);
+  assert.equal((await em).seat, 7);
+  const mus = once(socks.F, 'music:now');
+  assert.equal((await api(V).post(`/rooms/${rm.rid}/music`, { title: 'My song' })).status, 200);
+  assert.equal((await mus).title, 'My song');
+  // cover photo
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+  assert.equal((await api(U).post(`/rooms/${rm.rid}/cover`, { image: `data:image/png;base64,${png.toString('base64')}` })).status, 403);
+  const cv = await api(O).post(`/rooms/${rm.rid}/cover`, { image: `data:image/png;base64,${png.toString('base64')}` });
+  assert.equal(cv.status, 200, JSON.stringify(cv.body));
+  assert.match(cv.body.cover, new RegExp(`^/covers/${rm.rid}\\?v=`));
+  const pic = await request(ctx.app).get(`/covers/${rm.rid}`);
+  assert.equal(pic.status, 200);
+  assert.equal(pic.headers['content-type'], 'image/png');
+  assert.equal((await api(O).post(`/rooms/${rm.rid}/cover`, { image: 'data:image/png;base64,AAAA' })).status, 400);
+});
+
+test('mic on/off: self mute shows to everyone, admin mute sticks, mute all', async () => {
+  const O = await guest('MicOwner');
+  const A1 = await guest('MicAdmin');
+  const U = await guest('MicUser');
+  const rm = (await api(O).post('/rooms', { title: 'Mic room' })).body.room;
+  for (const [who, seat] of [[O, 1], [A1, 2], [U, 3]]) {
+    const s = await connect(who);
+    const e = await api(who).post(`/rooms/${rm.rid}/enter`);
+    assert.ok((await emit(s, 'room:join', { ticket: e.body.ticket })).ok);
+    assert.equal((await api(who).post(`/rooms/${rm.rid}/seats/${seat}/take`)).status, 200);
+  }
+  assert.equal((await api(O).post(`/rooms/${rm.rid}/admins`, { sid: A1.user.sid })).status, 200);
+  const seat = (r, no) => r.body.seats.find((s) => s.no === no);
+  // the user turns their own mic off and on
+  let r = await api(U).post(`/rooms/${rm.rid}/seats/3/mute`);
+  assert.equal(r.status, 200);
+  assert.equal(seat(r, 3).muted, true);
+  assert.equal(seat(r, 3).mutedBy, 'self');
+  r = await api(U).post(`/rooms/${rm.rid}/seats/3/unmute`);
+  assert.equal(seat(r, 3).muted, false);
+  // the user cannot touch someone else's mic
+  assert.equal((await api(U).post(`/rooms/${rm.rid}/seats/2/mute`)).status, 403);
+  // an admin turns it off: the user cannot turn it back on, the admin can
+  r = await api(A1).post(`/rooms/${rm.rid}/seats/3/mute`);
+  assert.equal(seat(r, 3).mutedBy, 'admin');
+  assert.equal((await api(U).post(`/rooms/${rm.rid}/seats/3/unmute`)).status, 403);
+  assert.equal((await api(A1).post(`/rooms/${rm.rid}/seats/3/unmute`)).status, 200);
+  // admins cannot mute the owner
+  assert.equal((await api(A1).post(`/rooms/${rm.rid}/seats/1/mute`)).status, 403);
+  // mute all from the admin: everyone but the admin and the owner
+  assert.equal((await api(U).post(`/rooms/${rm.rid}/mics`, { muted: true })).status, 403);
+  r = await api(A1).post(`/rooms/${rm.rid}/mics`, { muted: true });
+  assert.equal(seat(r, 3).muted, true);
+  assert.equal(seat(r, 2).muted, false);
+  assert.equal(seat(r, 1).muted, false);
+  // the owner mutes all: the admin too
+  r = await api(O).post(`/rooms/${rm.rid}/mics`, { muted: true });
+  assert.equal(seat(r, 2).muted, true);
+  assert.equal(seat(r, 1).muted, false);
+  r = await api(O).post(`/rooms/${rm.rid}/mics`, { muted: false });
+  assert.ok(r.body.seats.filter((s) => s.user).every((s) => !s.muted));
+});
+
+test('room staff: owner > supervisors (5) > admins (200), kick out, chat mute, clear chat, owner-only lock', async () => {
+  const O = await guest('StaffOwner');
+  const S = await guest('StaffSuper');
+  const A = await guest('StaffAdmin');
+  const A2 = await guest('StaffAdmin2');
+  const U = await guest('StaffUser');
+  const rm = (await api(O).post('/rooms', { title: 'Staff room' })).body.room;
+  // only the owner adds supervisors; supervisors add admins; admins add nobody
+  assert.equal((await api(S).post(`/rooms/${rm.rid}/supervisors`, { sid: S.user.sid })).status, 403);
+  assert.equal((await api(O).post(`/rooms/${rm.rid}/supervisors`, { sid: S.user.sid })).status, 200);
+  assert.equal((await api(S).post(`/rooms/${rm.rid}/admins`, { sid: A.user.sid })).status, 200);
+  assert.equal((await api(A).post(`/rooms/${rm.rid}/admins`, { sid: A2.user.sid })).status, 403);
+  assert.equal((await api(O).post(`/rooms/${rm.rid}/admins`, { sid: A2.user.sid })).status, 200);
+  assert.equal((await api(S).post(`/rooms/${rm.rid}/admins`, { sid: S.user.sid })).status, 400); // already a supervisor
+  assert.equal((await api(U).get(`/rooms/${rm.rid}/supervisors`)).body.supervisors[0].sid, S.user.sid);
+  assert.equal((await api(U).get(`/rooms/${rm.rid}/admins`)).body.admins.length, 2);
+  let info = (await api(S).get(`/rooms/${rm.rid}`)).body;
+  assert.equal(info.me.role, 'supervisor');
+  assert.equal(info.me.isAdmin, true);
+  assert.equal(info.stats.supervisors, 1);
+  assert.equal(info.stats.admins, 2);
+  assert.equal(info.stats.maxAdmins, 200);
+  assert.equal(info.stats.maxSupervisors, 5);
+  // at most 5 supervisors
+  for (let i = 0; i < 4; i++) {
+    const x = await guest(`Sup${i}`);
+    assert.equal((await api(O).post(`/rooms/${rm.rid}/supervisors`, { sid: x.user.sid })).status, 200);
+  }
+  const sixth = await guest('Sup6');
+  assert.equal((await api(O).post(`/rooms/${rm.rid}/supervisors`, { sid: sixth.user.sid })).status, 400);
+  // promoting an existing admin to supervisor works when there is room
+  const extra = (await api(U).get(`/rooms/${rm.rid}/supervisors`)).body.supervisors.find((x) => x.sid !== S.user.sid);
+  assert.equal((await request(ctx.app).delete(`/rooms/${rm.rid}/supervisors/${extra.sid}`).set('Authorization', `Bearer ${O.token}`)).status, 200);
+  assert.equal((await api(O).post(`/rooms/${rm.rid}/supervisors`, { sid: A2.user.sid })).status, 200);
+  assert.equal((await api(U).get(`/rooms/${rm.rid}/admins`)).body.admins.length, 1);
+  // only the owner locks; supervisors and the owner skip the code, admins need it
+  assert.equal((await api(S).patch(`/rooms/${rm.rid}`, { password: '1234' })).status, 403);
+  assert.equal((await api(A).patch(`/rooms/${rm.rid}`, { password: '1234' })).status, 403);
+  assert.equal((await api(A).patch(`/rooms/${rm.rid}`, { title: 'Staff room 2' })).status, 200);
+  assert.equal((await api(O).patch(`/rooms/${rm.rid}`, { password: '1234' })).status, 200);
+  assert.equal((await api(S).post(`/rooms/${rm.rid}/enter`)).status, 200);
+  assert.equal((await api(A).post(`/rooms/${rm.rid}/enter`)).status, 403);
+  assert.equal((await api(A).post(`/rooms/${rm.rid}/enter`, { password: '1234' })).status, 200);
+  assert.equal((await api(U).post(`/rooms/${rm.rid}/enter`)).status, 403);
+  assert.equal((await api(O).patch(`/rooms/${rm.rid}`, { password: null })).status, 200);
+  // everyone joins
+  const socks = {};
+  for (const [k, who] of Object.entries({ O, S, A, U })) {
+    const s = await connect(who);
+    socks[k] = s;
+    const e = await api(who).post(`/rooms/${rm.rid}/enter`);
+    assert.ok((await emit(s, 'room:join', { ticket: e.body.ticket })).ok);
+  }
+  // ranks: an admin cannot kick a supervisor or the owner; a supervisor cannot kick the owner
+  assert.equal((await api(A).post(`/rooms/${rm.rid}/kickout`, { sid: S.user.sid })).status, 403);
+  assert.equal((await api(S).post(`/rooms/${rm.rid}/kickout`, { sid: O.user.sid })).status, 403);
+  assert.equal((await api(U).post(`/rooms/${rm.rid}/kickout`, { sid: A.user.sid })).status, 403);
+  // chat mute: U cannot chat, then can again
+  assert.equal((await api(A).post(`/rooms/${rm.rid}/silence`, { sid: U.user.sid, minutes: 10 })).status, 200);
+  let ack = await emit(socks.U, 'room:chat', { roomId: info.room.rid ? (await api(U).post(`/rooms/${rm.rid}/enter`)).body.roomId : 0, text: 'hello' });
+  assert.equal(ack.ok, false);
+  assert.match(ack.error, /muted you in chat/);
+  assert.equal((await api(A).post(`/rooms/${rm.rid}/silence`, { sid: U.user.sid, minutes: 0 })).status, 200);
+  // clear chat reaches everyone
+  const cleared = once(socks.U, 'chat:clear');
+  assert.equal((await api(U).post(`/rooms/${rm.rid}/chat/clear`)).status, 403);
+  assert.equal((await api(A).post(`/rooms/${rm.rid}/chat/clear`)).status, 200);
+  assert.equal((await cleared).by.sid, A.user.sid);
+  // kick out: U is thrown out and cannot come back for a while
+  const out = once(socks.U, 'room:kicked');
+  assert.equal((await api(A).post(`/rooms/${rm.rid}/kickout`, { sid: U.user.sid, minutes: 10 })).status, 200);
+  assert.match((await out).reason, /removed from this room for 10 min/);
+  const again = await api(U).post(`/rooms/${rm.rid}/enter`);
+  assert.equal(again.status, 403);
+  assert.match(again.body.error, /Try again in 10 min/);
+  // seats show the right badge for each rank
+  for (const [who, no] of [[O, 1], [S, 2], [A, 3]]) assert.equal((await api(who).post(`/rooms/${rm.rid}/seats/${no}/take`)).status, 200);
+  const seats = (await api(O).get(`/rooms/${rm.rid}`)).body.seats;
+  assert.deepEqual(seats.slice(0, 3).map((x) => x.user.roomRole), ['owner', 'supervisor', 'admin']);
+  // an admin cannot mute a supervisor's mic, a supervisor can mute an admin's
+  assert.equal((await api(A).post(`/rooms/${rm.rid}/seats/2/mute`)).status, 403);
+  assert.equal((await api(S).post(`/rooms/${rm.rid}/seats/3/mute`)).status, 200);
+});

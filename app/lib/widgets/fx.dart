@@ -64,28 +64,50 @@ class _SpeakingAuraState extends State<SpeakingAura> with SingleTickerProviderSt
   }
 }
 
+/// Colourful voice waves: rainbow rings that ripple out while someone talks,
+/// a soft glow behind them and little sparks riding the outer ring.
 class _AuraPainter extends CustomPainter {
   _AuraPainter(this.t, this.color, this.r0);
   final double t;
   final Color color;
   final double r0;
+  static const _mix = [Color(0xFFFF4FA3), Color(0xFF38E1FF), Color(0xFFFFD23C), Color(0xFF9B6CFF)];
   @override
   void paint(Canvas canvas, Size size) {
     final c = size.center(Offset.zero);
     final maxR = size.width / 2;
+    final glow = Paint()
+      ..shader = RadialGradient(colors: [color.withValues(alpha: 0.55), color.withValues(alpha: 0)]).createShader(Rect.fromCircle(center: c, radius: maxR));
+    canvas.drawCircle(c, maxR, glow);
+    final colors = [color, ..._mix, color];
     for (var i = 0; i < 3; i++) {
       final p = (t + i / 3) % 1.0;
       final r = r0 + (maxR - r0) * p;
+      final rect = Rect.fromCircle(center: c, radius: r);
       final paint = Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.2 * (1 - p) + 0.6
-        ..color = color.withAlpha((200 * (1 - p)).round());
+        ..strokeWidth = 3.2 * (1 - p) + 0.8
+        ..shader = SweepGradient(colors: colors, transform: GradientRotation(t * 6.283 + i * 2.1)).createShader(rect)
+        ..color = Colors.white.withValues(alpha: 1 - p);
+      canvas.saveLayer(rect.inflate(4), Paint()..color = Colors.white.withValues(alpha: (1 - p) * 0.95));
       canvas.drawCircle(c, r, paint);
+      canvas.restore();
+    }
+    // sparks orbiting on the outer edge
+    final spark = Paint();
+    for (var k = 0; k < 4; k++) {
+      final a = t * 6.283 * (k.isEven ? 1 : -1) + k * 1.57;
+      final rr = r0 + (maxR - r0) * 0.72;
+      final o = c + Offset(rr * math.cos(a), rr * math.sin(a));
+      spark.color = _mix[k].withValues(alpha: 0.9);
+      canvas.drawCircle(o, 2.2, spark);
+      spark.color = _mix[k].withValues(alpha: 0.25);
+      canvas.drawCircle(o, 5, spark);
     }
   }
 
   @override
-  bool shouldRepaint(_AuraPainter old) => old.t != t;
+  bool shouldRepaint(_AuraPainter old) => old.t != t || old.color != color;
 }
 
 /// Colours of each SVIP tier frame (1..8). Queen uses rose and gold.
