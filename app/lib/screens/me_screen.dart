@@ -50,7 +50,7 @@ class MeScreen extends StatelessWidget {
                     InkWell(
                       onTap: () {
                         Clipboard.setData(ClipboardData(text: '${me.sid}'));
-                        toast(context, 'SID copy ho gaya');
+                        toast(context, 'SID copied');
                       },
                       child: Padding(
                         padding: const EdgeInsets.symmetric(vertical: 4),
@@ -85,7 +85,7 @@ class MeScreen extends StatelessWidget {
                     gradient: const LinearGradient(colors: [Color(0xFF8E1C2E), Color(0xFFD3203A), Color(0xFF8E1C2E)]),
                     border: Border.all(color: AppColors.zari, width: 1.5),
                   ),
-                  child: Text(me.svipLevel > 0 ? 'SVIP${me.svipLevel} active hai' : 'SVIP aur Queen dekhein', style: display(22, color: const Color(0xFFFFE58A))),
+                  child: Text(me.svipLevel > 0 ? 'SVIP${me.svipLevel} is active' : 'See SVIP and Queen', style: display(22, color: const Color(0xFFFFE58A))),
                 ),
               ),
               const SizedBox(height: 12),
@@ -98,16 +98,16 @@ class MeScreen extends StatelessWidget {
               Container(
                 decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(20)),
                 child: Column(children: [
-                  _item(context, Icons.redeem, 'Rozana inaam: check-in aur tasks', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TasksScreen()))),
+                  _item(context, Icons.redeem, 'Daily rewards: check-in and tasks', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TasksScreen()))),
                   _item(context, Icons.shield, 'Family', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const FamilyScreen()))),
-                  _item(context, Icons.photo_library, 'Mere moments', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => MomentsScreen(sid: me.sid, title: 'Mere moments')))),
-                  _item(context, Icons.local_offer, 'Bundles aur offers', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BundlesScreen()))),
-                  _item(context, Icons.storefront, 'Dukaan: frames aur sawariyan', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StoreScreen()))),
-                  _item(context, Icons.account_balance_wallet, 'Kamai center', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const EarningsScreen()))),
+                  _item(context, Icons.photo_library, 'My moments', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => MomentsScreen(sid: me.sid, title: 'My moments')))),
+                  _item(context, Icons.local_offer, 'Bundles and offers', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BundlesScreen()))),
+                  _item(context, Icons.storefront, 'Store: frames and rides', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StoreScreen()))),
+                  _item(context, Icons.account_balance_wallet, 'Earnings center', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const EarningsScreen()))),
                   if (me.isStaff) _item(context, Icons.admin_panel_settings, _staffTitle(me.role), () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminScreen()))),
                   _item(context, Icons.receipt_long, 'Wallet history', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const WalletScreen()))),
                   _item(context, Icons.visibility, 'Visitors', () => s.api.post('/users/me/visitors/seen').then((_) => s.refresh())),
-                  _item(context, Icons.help_outline, 'Feedback aur Help', () => toast(context, 'Support: [SUPPORT EMAIL]')),
+                  _item(context, Icons.help_outline, 'Feedback and help', () => toast(context, 'Support: [SUPPORT EMAIL]')),
                   _item(context, Icons.logout, 'Logout', s.logout),
                 ]),
               ),
@@ -129,13 +129,13 @@ class MeScreen extends StatelessWidget {
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           ListTile(
             leading: const Icon(Icons.gif_box, color: AppColors.zari),
-            title: const Text('Profile photo badlein', style: TextStyle(fontWeight: FontWeight.w700)),
-            subtitle: const Text('JPG, PNG ya chalti hui GIF, 2 MB tak'),
+            title: const Text('Change profile photo', style: TextStyle(fontWeight: FontWeight.w700)),
+            subtitle: const Text('JPG, PNG or animated GIF, up to 2 MB'),
             onTap: () => Navigator.pop(c, 'photo'),
           ),
           if (s.me?.avatar != null)
-            ListTile(leading: const Icon(Icons.hide_image), title: const Text('Photo hatayein'), onTap: () => Navigator.pop(c, 'remove')),
-          ListTile(leading: const Icon(Icons.badge), title: const Text('Naam badlein'), onTap: () => Navigator.pop(c, 'name')),
+            ListTile(leading: const Icon(Icons.hide_image), title: const Text('Remove photo'), onTap: () => Navigator.pop(c, 'remove')),
+          ListTile(leading: const Icon(Icons.badge), title: const Text('Change name'), onTap: () => Navigator.pop(c, 'name')),
         ]),
       ),
     );
@@ -149,7 +149,7 @@ class MeScreen extends StatelessWidget {
         if (!ok) return;
       }
       await s.refresh();
-      if (context.mounted) toast(context, pick == 'remove' ? 'Photo hata di' : 'Nayi photo lag gayi');
+      if (context.mounted) toast(context, pick == 'remove' ? 'Photo removed' : 'New photo set');
     } catch (e) {
       if (context.mounted) toast(context, e.toString());
     }
@@ -164,7 +164,7 @@ class MeScreen extends StatelessWidget {
     var mime = _imageMime(bytes);
     if (mime == 'image/gif' || mime == 'image/webp') {
       if (bytes.length > 2 * 1024 * 1024) {
-        if (context.mounted) toast(context, 'GIF 2 MB se choti honi chahiye');
+        if (context.mounted) toast(context, 'GIF must be under 2 MB');
         return false;
       }
     } else {
@@ -175,7 +175,7 @@ class MeScreen extends StatelessWidget {
       bytes = data.buffer.asUint8List();
       mime = 'image/png';
     }
-    if (context.mounted) toast(context, 'Photo upload ho rahi hai...');
+    if (context.mounted) toast(context, 'Uploading photo...');
     await s.api.post('/users/me/avatar', {'image': 'data:$mime;base64,${base64Encode(bytes)}'});
     return true;
   }
@@ -192,7 +192,7 @@ class MeScreen extends StatelessWidget {
     final v = await showDialog<String>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('Naam'),
+        title: const Text('Name'),
         content: TextField(controller: t, maxLength: 30),
         actions: [FilledButton(onPressed: () => Navigator.pop(c, t.text.trim()), child: const Text('Save'))],
       ),
@@ -283,7 +283,7 @@ class _WalletScreenState extends State<WalletScreen> {
           const Text('gold', style: TextStyle(color: AppColors.muted)),
         ]),
         const SizedBox(height: 12),
-        if (!_storeOk) const Text('Store abhi available nahi (emulator ya store setup baqi).', style: TextStyle(color: AppColors.muted)),
+        if (!_storeOk) const Text('Store not available yet (emulator, or store setup pending).', style: TextStyle(color: AppColors.muted)),
         GridView.count(
           crossAxisCount: 2,
           shrinkWrap: true,

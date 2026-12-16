@@ -12,7 +12,7 @@ export default function adminRoutes(db, rt) {
   const r = Router();
 
   r.use((req, _res, next) => {
-    if (!['superadmin', 'manager', 'bd', 'agency'].includes(req.user.role)) return next(new HttpError(403, 'Sirf Super Admin, Manager, BD ya Agency'));
+    if (!['superadmin', 'manager', 'bd', 'agency'].includes(req.user.role)) return next(new HttpError(403, 'Only Super Admin, Manager, BD or Agency'));
     next();
   });
 
@@ -103,24 +103,24 @@ export default function adminRoutes(db, rt) {
     const u = req.user;
     const body = z.object({ sid: z.number().int(), role: z.enum(['manager', 'bd', 'agency']).optional() }).parse(req.body);
     const target = await db('users').where({ sid: body.sid }).first();
-    if (!target) throw new HttpError(404, 'User nahi mila');
-    if (target.role !== 'user' && !(u.role === 'agency' && target.role === 'host' && !target.agency_id)) throw new HttpError(409, 'Is user ka role pehle se hai');
+    if (!target) throw new HttpError(404, 'User not found');
+    if (target.role !== 'user' && !(u.role === 'agency' && target.role === 'host' && !target.agency_id)) throw new HttpError(409, 'This user already has a role');
     // a Super Admin may also recruit agencies directly (acting as BD)
     const role = u.role === 'superadmin' && SA_CHOICES.includes(body.role) ? body.role : CHILD_ROLE[u.role];
     const upd = { role, created_by: u.id };
     if (role === 'agency') upd.bd_id = u.id;
     if (role === 'host') upd.agency_id = u.id;
     await db('users').where({ id: target.id }).update(upd);
-    await db('messages').insert({ from_id: u.id, to_id: target.id, type: 'system', body: `Aap ab ${role.toUpperCase()} hain`, created_ms: Date.now() });
+    await db('messages').insert({ from_id: u.id, to_id: target.id, type: 'system', body: `You are now ${role.toUpperCase()}`, created_ms: Date.now() });
     res.json({ ok: true, user: publicUser(await db('users').where({ id: target.id }).first()) });
   }));
 
   r.delete('/members/:sid', wrap(async (req, res) => {
     const u = req.user;
     const target = await db('users').where({ sid: Number(req.params.sid) }).first();
-    if (!target) throw new HttpError(404, 'User nahi mila');
+    if (!target) throw new HttpError(404, 'User not found');
     const mine = ((u.role === 'superadmin' || u.role === 'manager') && (target.created_by === u.id || target.bd_id === u.id)) || (u.role === 'bd' && target.bd_id === u.id) || (u.role === 'agency' && target.agency_id === u.id);
-    if (!mine) throw new HttpError(403, 'Ye member aap ka nahi');
+    if (!mine) throw new HttpError(403, 'This member is not in your team');
     await db('users').where({ id: target.id }).update({ role: 'user', agency_id: null, bd_id: null });
     res.json({ ok: true });
   }));
@@ -149,12 +149,12 @@ export default function adminRoutes(db, rt) {
       level: z.number().int().min(1).max(8).optional(),
       itemId: z.string().max(40).optional(),
     }).parse(req.body);
-    if (body.kind === 'svip' && !body.level) throw new HttpError(400, 'SVIP level chunein');
+    if (body.kind === 'svip' && !body.level) throw new HttpError(400, 'Pick an SVIP level');
     const target = await db('users').where({ sid: body.toSid }).first();
-    if (!target) throw new HttpError(404, 'User nahi mila');
+    if (!target) throw new HttpError(404, 'User not found');
     const cost = welcomeCost(body.kind, body.level, body.days);
     const p = await pointsLeft(req.user);
-    if (cost > p.left) throw new HttpError(400, 'Is haftay ke points kam hain');
+    if (cost > p.left) throw new HttpError(400, 'Not enough points left this week');
     await db.transaction(async (trx) => {
       await trx('welcome_points').insert({ user_id: req.user.id, week: p.week, used: cost })
         .onConflict(['user_id', 'week']).merge({ used: trx.raw('welcome_points.used + ?', [cost]) });
@@ -173,24 +173,24 @@ export default function adminRoutes(db, rt) {
 
   // Super admin only: give coins as a reward (logged in wallet).
   r.post('/reward', wrap(async (req, res) => {
-    if (req.user.role !== 'superadmin') throw new HttpError(403, 'Sirf Super Admin');
+    if (req.user.role !== 'superadmin') throw new HttpError(403, 'Only Super Admin');
     const body = z.object({ toSid: z.number().int(), coins: z.number().int().min(1).max(10_000_000), note: z.string().max(200).optional() }).parse(req.body);
     const target = await db('users').where({ sid: body.toSid }).first();
-    if (!target) throw new HttpError(404, 'User nahi mila');
+    if (!target) throw new HttpError(404, 'User not found');
     await db.transaction(async (trx) => {
       await changeBalance(trx, target.id, 'coins', body.coins, 'reward', body.note || 'admin');
-      await trx('messages').insert({ from_id: req.user.id, to_id: target.id, type: 'system', body: `Mubarak ho, aap ko ${body.coins} coins mile`, created_ms: Date.now() });
+      await trx('messages').insert({ from_id: req.user.id, to_id: target.id, type: 'system', body: `Congratulations, you received ${body.coins} coins`, created_ms: Date.now() });
     });
     res.json({ ok: true });
   }));
 
   r.get('/reports', wrap(async (req, res) => {
-    if (req.user.role !== 'superadmin') throw new HttpError(403, 'Sirf Super Admin');
+    if (req.user.role !== 'superadmin') throw new HttpError(403, 'Only Super Admin');
     res.json({ reports: await db('reports').where({ status: 'open' }).orderBy('id', 'desc').limit(200) });
   }));
 
   r.post('/ban', wrap(async (req, res) => {
-    if (req.user.role !== 'superadmin') throw new HttpError(403, 'Sirf Super Admin');
+    if (req.user.role !== 'superadmin') throw new HttpError(403, 'Only Super Admin');
     const body = z.object({ sid: z.number().int(), banned: z.boolean() }).parse(req.body);
     await db('users').where({ sid: body.sid }).update({ banned: body.banned });
     const t = await db('users').where({ sid: body.sid }).first();

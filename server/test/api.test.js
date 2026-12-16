@@ -516,3 +516,13 @@ test('profile picture: animated gif upload, public url, role and room frames', a
   assert.equal(del.body.user.avatar, null);
   assert.equal((await request(ctx.app).get(up.body.user.avatar)).status, 404);
 });
+
+test('old Roman Urdu slider offers are renamed to English on start', async () => {
+  const { migrate } = await import('../src/db.js');
+  await ctx.db('offers').insert({ title: 'Rozana inaam', subtitle: '7ve din 5,000 gold', badge: '', colors: '#000000,#ffffff', action: 'tasks', target: '', sort: 99, active: true });
+  await migrate(ctx.db);
+  assert.equal(await ctx.db('offers').where({ title: 'Rozana inaam' }).first(), undefined);
+  const row = await ctx.db('offers').where({ sort: 99 }).first();
+  assert.equal(row.title, 'Daily rewards');
+  assert.equal(row.subtitle, '5,000 gold on day 7');
+});

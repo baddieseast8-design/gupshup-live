@@ -41,7 +41,7 @@ export function makePk(rt) {
     get: (roomId) => view(battles.get(roomId)),
     start(roomId, minutes) {
       const old = battles.get(roomId);
-      if (old && !old.ended) throw new HttpError(409, 'PK pehle se chal raha hai');
+      if (old && !old.ended) throw new HttpError(409, 'A PK is already running');
       const now = Date.now();
       const b = { startedMs: now, endsMs: now + minutes * 60_000, red: 0, blue: 0, supporters: { red: new Map(), blue: new Map() }, ended: false };
       b.timer = setTimeout(() => finish(roomId), minutes * 60_000);
@@ -75,20 +75,20 @@ export default function pkRoutes(db, rt) {
 
   async function adminRoom(req) {
     const room = await db('rooms').where({ rid: Number(req.params.rid) }).first();
-    if (!room) throw new HttpError(404, 'Room nahi mila');
+    if (!room) throw new HttpError(404, 'Room not found');
     const admin = room.owner_id === req.user.id || !!(await db('room_admins').where({ room_id: room.id, user_id: req.user.id }).first());
-    if (!admin) throw new HttpError(403, 'Sirf owner ya admin PK chala sakta hai');
+    if (!admin) throw new HttpError(403, 'Only the owner or an admin can start a PK');
     return room;
   }
 
   r.get('/:rid/pk', wrap(async (req, res) => {
     const room = await db('rooms').where({ rid: Number(req.params.rid) }).first();
-    if (!room) throw new HttpError(404, 'Room nahi mila');
+    if (!room) throw new HttpError(404, 'Room not found');
     res.json({ pk: rt.pk.get(room.id) || null });
   }));
 
   r.post('/:rid/pk', wrap(async (req, res) => {
-    const body = z.object({ minutes: z.number().int().refine((m) => PK_MINUTES.includes(m), 'PK 3, 5 ya 10 minute ka hota hai') }).parse(req.body);
+    const body = z.object({ minutes: z.number().int().refine((m) => PK_MINUTES.includes(m), 'A PK lasts 3, 5 or 10 minutes') }).parse(req.body);
     const room = await adminRoom(req);
     res.json({ pk: rt.pk.start(room.id, body.minutes) });
   }));

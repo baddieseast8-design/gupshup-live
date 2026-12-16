@@ -44,8 +44,8 @@ class Api {
       final msg = data is Map && data['error'] is String
           ? data['error'] as String
           : (e.type == DioExceptionType.connectionError || e.type == DioExceptionType.connectionTimeout)
-              ? (apiUrl.isEmpty ? 'Pehle server address likhein' : 'Server se rabta nahi ho saka')
-              : 'Kuch ghalat ho gaya';
+              ? (apiUrl.isEmpty ? 'Enter the server address first' : 'Could not reach the server')
+              : 'Something went wrong';
       throw ApiException(msg, status);
     }
   }

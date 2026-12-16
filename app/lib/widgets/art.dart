@@ -92,4 +92,4 @@ String roomBackground(String? theme) {
   }
 }
 
-const roomThemes = [('mahal', 'Shahi mahal'), ('raat', 'Taaron bhari raat'), ('gulab', 'Gulabi'), ('zumurrad', 'Zumurrad')];
+const roomThemes = [('mahal', 'Royal palace'), ('raat', 'Starry night'), ('gulab', 'Rose pink'), ('zumurrad', 'Emerald')];

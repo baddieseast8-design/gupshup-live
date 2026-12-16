@@ -59,16 +59,16 @@ class _ExploreScreenState extends State<ExploreScreen> {
         Padding(
           padding: const EdgeInsets.all(8),
           child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            ChoiceChip(label: const Text('Aaj'), selected: _period == 'day', onSelected: (_) { _period = 'day'; _load(); }),
+            ChoiceChip(label: const Text('Today'), selected: _period == 'day', onSelected: (_) { _period = 'day'; _load(); }),
             const SizedBox(width: 8),
-            ChoiceChip(label: const Text('Is hafta'), selected: _period == 'week', onSelected: (_) { _period = 'week'; _load(); }),
+            ChoiceChip(label: const Text('This week'), selected: _period == 'week', onSelected: (_) { _period = 'week'; _load(); }),
           ]),
         ),
         Expanded(
           child: _loading
               ? const Center(child: CircularProgressIndicator())
               : _items.isEmpty
-                  ? const Center(child: Text('Abhi ranking khaali hai', style: TextStyle(color: AppColors.muted)))
+                  ? const Center(child: Text('No rankings yet', style: TextStyle(color: AppColors.muted)))
                   : RefreshIndicator(
                       onRefresh: _load,
                       child: ListView.builder(

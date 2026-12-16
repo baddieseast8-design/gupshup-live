@@ -96,15 +96,15 @@ class _FamilyScreenState extends State<FamilyScreen> {
         padding: EdgeInsets.fromLTRB(20, 0, 20, MediaQuery.of(c).viewInsets.bottom + 24),
         child: StatefulBuilder(
           builder: (c, setS) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text('Family banayein', style: display(22)),
+            Text('Create family', style: display(22)),
             const SizedBox(height: 14),
             Center(child: FamilyCrest(fid: name.text.length, badge: badge.text.isEmpty ? '?' : badge.text, size: 72)),
             const SizedBox(height: 14),
-            TextField(controller: name, maxLength: 24, decoration: const InputDecoration(hintText: 'Family ka naam'), onChanged: (_) => setS(() {})),
-            TextField(controller: badge, maxLength: 6, textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(hintText: 'Badge (jaise SHN)'), onChanged: (_) => setS(() {})),
-            TextField(controller: slogan, maxLength: 80, decoration: const InputDecoration(hintText: 'Nara (zaroori nahi)')),
+            TextField(controller: name, maxLength: 24, decoration: const InputDecoration(hintText: 'Family name'), onChanged: (_) => setS(() {})),
+            TextField(controller: badge, maxLength: 6, textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(hintText: 'Badge (e.g. SHN)'), onChanged: (_) => setS(() {})),
+            TextField(controller: slogan, maxLength: 80, decoration: const InputDecoration(hintText: 'Motto (optional)')),
             const SizedBox(height: 8),
-            FilledButton(onPressed: () => Navigator.pop(c, true), child: Text('Banayein · ${fmt(createCost)} gold')),
+            FilledButton(onPressed: () => Navigator.pop(c, true), child: Text('Create · ${fmt(createCost)} gold')),
           ]),
         ),
       ),
@@ -114,7 +114,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
       final r = await context.read<Session>().api.post('/families', {'name': name.text.trim(), 'badge': badge.text.trim(), 'slogan': slogan.text.trim()});
       if (!mounted) return;
       await context.read<Session>().refresh();
-      toast(context, 'Family ban gayi!');
+      toast(context, 'Family created!');
       _open(asInt(r['fid']));
     } catch (e) {
       if (mounted) toast(context, '$e');
@@ -136,33 +136,33 @@ class _FamilyScreenState extends State<FamilyScreen> {
                   Pressable(
                     onTap: () => _open(asInt(my['fid'])),
                     scale: 0.97,
-                    child: _FamilyHero(f: my, label: 'Meri family'),
+                    child: _FamilyHero(f: my, label: 'My family'),
                   )
                 else
                   Container(
                     padding: const EdgeInsets.all(18),
                     decoration: BoxDecoration(borderRadius: BorderRadius.circular(24), gradient: const LinearGradient(colors: [Color(0xFF3B2A7A), Color(0xFF3A1A3F)])),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('Apni family banayein', style: display(22)),
+                      Text('Create your family', style: display(22)),
                       const SizedBox(height: 4),
-                      const Text('Doston ko jama karein, naam ke sath family badge lagayein aur hafte ki ranking mein upar aayein.', style: TextStyle(color: AppColors.muted)),
+                      const Text('Gather your friends, wear a family badge next to your name and climb the weekly ranking.', style: TextStyle(color: AppColors.muted)),
                       const SizedBox(height: 12),
-                      FilledButton.icon(onPressed: _create, icon: const Icon(Icons.add), label: Text('Family banayein · ${fmt(createCost)} gold')),
+                      FilledButton.icon(onPressed: _create, icon: const Icon(Icons.add), label: Text('Create family · ${fmt(createCost)} gold')),
                     ]),
                   ),
                 const SizedBox(height: 20),
                 Row(children: [
-                  Expanded(child: Text('Is hafte ki ranking', style: display(20))),
+                  Expanded(child: Text('Weekly ranking', style: display(20))),
                 ]),
                 const SizedBox(height: 8),
                 TextField(
                   controller: _search,
                   textInputAction: TextInputAction.search,
                   onSubmitted: (_) => _load(),
-                  decoration: const InputDecoration(hintText: 'Family ka naam ya ID', prefixIcon: Icon(Icons.search)),
+                  decoration: const InputDecoration(hintText: 'Family name or ID', prefixIcon: Icon(Icons.search)),
                 ),
                 const SizedBox(height: 10),
-                if (list.isEmpty) const Padding(padding: EdgeInsets.all(30), child: Center(child: Text('Koi family nahi mili', style: TextStyle(color: AppColors.muted)))),
+                if (list.isEmpty) const Padding(padding: EdgeInsets.all(30), child: Center(child: Text('No family found', style: TextStyle(color: AppColors.muted)))),
                 for (var i = 0; i < list.length; i++) _rankRow(i, list[i]),
               ]),
             ),
@@ -217,7 +217,7 @@ class _FamilyHero extends StatelessWidget {
             const SizedBox(height: 6),
             Wrap(spacing: 6, runSpacing: 4, children: [
               Pill('${f['members']}/${f['maxMembers']} members', color: Colors.black26),
-              Pill('Hafta: ${fmt(asInt(f['weekGold']))} gold', color: Colors.black26, fg: AppColors.zari),
+              Pill('Week: ${fmt(asInt(f['weekGold']))} gold', color: Colors.black26, fg: AppColors.zari),
               Pill('ID ${f['fid']}', color: Colors.black26),
             ]),
           ]),
@@ -283,9 +283,9 @@ class _FamilyDetailScreenState extends State<FamilyDetailScreen> {
                 const SizedBox(height: 12),
                 if (!inThis && me.familyBadge == null)
                   FilledButton.icon(
-                    onPressed: () => _act(() => api.post('/families/${widget.fid}/join'), 'Family mein shamil ho gaye!'),
+                    onPressed: () => _act(() => api.post('/families/${widget.fid}/join'), 'You joined the family!'),
                     icon: const Icon(Icons.group_add),
-                    label: const Text('Shamil hon'),
+                    label: const Text('Join'),
                   ),
                 if (inThis)
                   Row(children: [
@@ -297,15 +297,15 @@ class _FamilyDetailScreenState extends State<FamilyDetailScreen> {
                             final v = await showDialog<String>(
                               context: context,
                               builder: (c) => AlertDialog(
-                                title: const Text('Family ka nara'),
+                                title: const Text('Family motto'),
                                 content: TextField(controller: t, maxLength: 80),
                                 actions: [FilledButton(onPressed: () => Navigator.pop(c, t.text.trim()), child: const Text('Save'))],
                               ),
                             );
-                            if (v != null) _act(() => api.patch('/families/mine', {'slogan': v}), 'Nara badal gaya');
+                            if (v != null) _act(() => api.patch('/families/mine', {'slogan': v}), 'Motto updated');
                           },
                           icon: const Icon(Icons.edit),
-                          label: const Text('Nara badlein'),
+                          label: const Text('Change motto'),
                         ),
                       ),
                     if (myRole == 'leader') const SizedBox(width: 10),
@@ -316,21 +316,21 @@ class _FamilyDetailScreenState extends State<FamilyDetailScreen> {
                           final ok = await showDialog<bool>(
                             context: context,
                             builder: (c) => AlertDialog(
-                              title: const Text('Family chhorein?'),
-                              content: Text(myRole == 'leader' ? 'Aap leader hain. Leadership agle elder ya member ko mil jayegi. Akele hain to family band ho jayegi.' : 'Aap ka family badge hat jayega.'),
+                              title: const Text('Leave family?'),
+                              content: Text(myRole == 'leader' ? 'You are the leader. Leadership passes to the next elder or member. If you are alone, the family closes.' : 'Your family badge will be removed.'),
                               actions: [
-                                TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Nahi')),
-                                FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Chhorein')),
+                                TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('No')),
+                                FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Leave')),
                               ],
                             ),
                           );
                           if (ok == true) {
-                            await _act(() => api.post('/families/leave'), 'Family chhor di');
+                            await _act(() => api.post('/families/leave'), 'You left the family');
                             if (context.mounted) Navigator.of(context).pop();
                           }
                         },
                         icon: const Icon(Icons.logout),
-                        label: const Text('Chhorein'),
+                        label: const Text('Leave'),
                       ),
                     ),
                   ]),
@@ -358,15 +358,15 @@ class _FamilyDetailScreenState extends State<FamilyDetailScreen> {
         subtitle: Row(children: [
           Pill(roleName, color: role == 'leader' ? AppColors.zari : role == 'elder' ? const Color(0xFF6D3FE0) : AppColors.raised, fg: role == 'leader' ? const Color(0xFF2A1A00) : Colors.white),
           const SizedBox(width: 6),
-          Text('${fmt(asInt(m['weekGold']))} gold is hafte', style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+          Text('${fmt(asInt(m['weekGold']))} gold this week', style: const TextStyle(fontSize: 12, color: AppColors.muted)),
         ]),
         trailing: canManage
             ? PopupMenuButton<String>(
-                onSelected: (a) => _act(() => api.post('/families/members/${u.sid}', {'action': a}), a == 'kick' ? 'Nikal diya' : 'Rutba badal gaya'),
+                onSelected: (a) => _act(() => api.post('/families/members/${u.sid}', {'action': a}), a == 'kick' ? 'Removed' : 'Rank changed'),
                 itemBuilder: (_) => [
-                  if (myRole == 'leader' && role == 'member') const PopupMenuItem(value: 'elder', child: Text('Elder banayein')),
-                  if (myRole == 'leader' && role == 'elder') const PopupMenuItem(value: 'member', child: Text('Member banayein')),
-                  const PopupMenuItem(value: 'kick', child: Text('Family se nikalein')),
+                  if (myRole == 'leader' && role == 'member') const PopupMenuItem(value: 'elder', child: Text('Make elder')),
+                  if (myRole == 'leader' && role == 'elder') const PopupMenuItem(value: 'member', child: Text('Make member')),
+                  const PopupMenuItem(value: 'kick', child: Text('Remove from family')),
                 ],
               )
             : null,

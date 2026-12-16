@@ -32,16 +32,16 @@ class EarningsScreen extends StatelessWidget {
     final me = context.watch<Session>().me!;
     void go(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
     final tiles = <Widget>[
-      _HubTile(icon: Icons.mic_external_on, color: AppColors.firozi, title: 'Host center', sub: 'Is hafte ka level, mic time aur salary', onTap: () => go(const HostCenterScreen())),
-      if (me.role == 'agency') _HubTile(icon: Icons.groups_2, color: AppColors.zari, title: 'Agency salary bill', sub: 'Hosts ki kamai aur agent salary', onTap: () => go(AgencyBillScreen(sid: me.sid))),
-      if (me.role == 'bd') _HubTile(icon: Icons.handshake, color: AppColors.mehndi, title: 'BD salary bill', sub: 'Mahana agency income aur commission', onTap: () => go(const BdBillScreen())),
-      if (me.role == 'superadmin') _HubTile(icon: Icons.workspace_premium, color: const Color(0xFFFFD36E), title: 'Super Admin bill', sub: 'Level, commission aur recruit rewards', onTap: () => go(const SuperAdminBillScreen())),
-      if (me.isReseller || me.role == 'superadmin') _HubTile(icon: Icons.storefront, color: const Color(0xFF6FB6FF), title: 'Reseller center', sub: me.isReseller ? 'Gold bechna, salary dena, recharge history' : 'Reseller banana aur recharge darj karna', onTap: () => go(const ResellerCenterScreen())),
-      _HubTile(icon: Icons.receipt_long, color: const Color(0xFF8FE39B), title: 'Meri salary slips', sub: 'Band hue hafte aur mahine', onTap: () => go(const SettlementsScreen())),
-      _HubTile(icon: Icons.menu_book, color: AppColors.muted, title: 'Policy', sub: 'Host, agency, BD, Super Admin aur reseller rules', onTap: () => go(const PolicyScreen())),
+      _HubTile(icon: Icons.mic_external_on, color: AppColors.firozi, title: 'Host center', sub: 'Level, mic time and salary this week', onTap: () => go(const HostCenterScreen())),
+      if (me.role == 'agency') _HubTile(icon: Icons.groups_2, color: AppColors.zari, title: 'Agency salary bill', sub: 'Host earnings and agent salary', onTap: () => go(AgencyBillScreen(sid: me.sid))),
+      if (me.role == 'bd') _HubTile(icon: Icons.handshake, color: AppColors.mehndi, title: 'BD salary bill', sub: 'Monthly agency income and commission', onTap: () => go(const BdBillScreen())),
+      if (me.role == 'superadmin') _HubTile(icon: Icons.workspace_premium, color: const Color(0xFFFFD36E), title: 'Super Admin bill', sub: 'Level, commission and recruit rewards', onTap: () => go(const SuperAdminBillScreen())),
+      if (me.isReseller || me.role == 'superadmin') _HubTile(icon: Icons.storefront, color: const Color(0xFF6FB6FF), title: 'Reseller center', sub: me.isReseller ? 'Sell gold, pay salary, recharge history' : 'Add resellers and record recharges', onTap: () => go(const ResellerCenterScreen())),
+      _HubTile(icon: Icons.receipt_long, color: const Color(0xFF8FE39B), title: 'My salary slips', sub: 'Closed weeks and months', onTap: () => go(const SettlementsScreen())),
+      _HubTile(icon: Icons.menu_book, color: AppColors.muted, title: 'Policy', sub: 'Host, agency, BD, Super Admin and reseller rules', onTap: () => go(const PolicyScreen())),
     ];
     return Scaffold(
-      appBar: AppBar(title: const Text('Kamai center')),
+      appBar: AppBar(title: const Text('Earnings center')),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 32), children: [
         _BalanceHero(me: me),
         const SizedBox(height: 18),
@@ -133,7 +133,7 @@ class _Stagger extends StatelessWidget {
 
 /// Loads JSON from the server with a week/month switch, pull to refresh and retry.
 class _Loader extends StatefulWidget {
-  const _Loader({required this.path, required this.builder, this.periods = const ['this', 'last'], this.labels = const ['Ye hafta', 'Pichla hafta'], this.query = const {}});
+  const _Loader({required this.path, required this.builder, this.periods = const ['this', 'last'], this.labels = const ['This week', 'Last week'], this.query = const {}});
   final String path;
   final List<String> periods;
   final List<String> labels;
@@ -174,7 +174,7 @@ class _LoaderState extends State<_Loader> {
         const SizedBox(height: 120),
         Center(child: Text(error!, style: const TextStyle(color: AppColors.muted))),
         const SizedBox(height: 12),
-        Center(child: FilledButton(onPressed: _load, child: const Text('Dobara koshish'))),
+        Center(child: FilledButton(onPressed: _load, child: const Text('Try again'))),
       ]);
     } else if (data == null) {
       body = ListView(padding: const EdgeInsets.all(16), children: const [
@@ -233,7 +233,7 @@ class HostCenterScreen extends StatelessWidget {
             final progress = next == null ? 1.0 : ((coins - prevTarget) / math.max(1, nextTarget - prevTarget)).clamp(0.0, 1.0);
             final hours = (d['dayHours'] as List? ?? const []).map(_d).toList();
             return ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 32), children: [
-              Text('Hafta: ${d['period'] ?? ''}', style: const TextStyle(color: AppColors.muted)),
+              Text('Week: ${d['period'] ?? ''}', style: const TextStyle(color: AppColors.muted)),
               const SizedBox(height: 8),
               Container(
                 padding: const EdgeInsets.all(18),
@@ -243,11 +243,11 @@ class HostCenterScreen extends StatelessWidget {
                   const SizedBox(width: 16),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('Mili hui gold', style: const TextStyle(color: AppColors.muted, fontSize: 13)),
+                      Text('Gold received', style: const TextStyle(color: AppColors.muted, fontSize: 13)),
                       _CountUp(value: coins, style: display(30, color: AppColors.zari)),
                       const SizedBox(height: 6),
                       Text(
-                        next == null ? 'Sab se ooncha level mil gaya' : 'Level ${next['level']} ke liye ${fmt(nextTarget - coins)} gold aur',
+                        next == null ? 'Top level reached' : '${fmt(nextTarget - coins)} more gold for level ${next['level']}, and',
                         style: const TextStyle(color: AppColors.ivory, fontSize: 13),
                       ),
                     ]),
@@ -257,21 +257,21 @@ class HostCenterScreen extends StatelessWidget {
               const SizedBox(height: 14),
               _Card(
                 title: 'Mic time',
-                trailing: Pill(time['met'] == true ? 'Shart poori' : 'Shart baqi', color: time['met'] == true ? AppColors.firozi : AppColors.raised),
+                trailing: Pill(time['met'] == true ? 'Requirement met' : 'Requirement pending', color: time['met'] == true ? AppColors.firozi : AppColors.raised),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   _DayBars(hours: hours),
                   const SizedBox(height: 10),
-                  Text('${time['validDays'] ?? 0}/5 valid din · ${time['validHours'] ?? 0}/10 ghante', style: const TextStyle(color: AppColors.ivory)),
-                  const Text('Valid din = kam az kam 2 ghante mic par. Work bonus ke liye 5 din aur 10 ghante zaroori.', style: TextStyle(color: AppColors.muted, fontSize: 12)),
+                  Text('${time['validDays'] ?? 0}/5 valid days · ${time['validHours'] ?? 0}/10 hours', style: const TextStyle(color: AppColors.ivory)),
+                  const Text('A valid day is at least 2 hours on mic. The work bonus needs 5 days and 10 hours.', style: TextStyle(color: AppColors.muted, fontSize: 12)),
                 ]),
               ),
               const SizedBox(height: 12),
               _Card(
-                title: 'Is hafte ki salary',
+                title: 'Salary this week',
                 child: Column(children: [
                   _row('Host salary', usd(d['hostUsd']), strong: true),
-                  _row('Is mein work bonus', usd(d['workBonusUsd'])),
-                  _row('Agent ki salary', usd(d['agentUsd'])),
+                  _row('Includes work bonus', usd(d['workBonusUsd'])),
+                  _row('Agent salary', usd(d['agentUsd'])),
                   if (info != null) _row('Level $level target', '${fmt(asInt(info['coinTarget']))} gold'),
                 ]),
               ),
@@ -344,7 +344,7 @@ class _CountUp extends StatelessWidget {
 class _DayBars extends StatelessWidget {
   const _DayBars({required this.hours});
   final List<double> hours;
-  static const _days = ['Pir', 'Mangal', 'Budh', 'Jum\'rat', 'Juma', 'Hafta', 'Itwar'];
+  static const _days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   @override
   Widget build(BuildContext context) {
     final maxH = math.max(4.0, hours.fold<double>(0, (a, b) => math.max(a, b)));
@@ -433,12 +433,12 @@ class AgencyBillScreen extends StatelessWidget {
             final hosts = _l(d['hosts']);
             final inCoins = s['payIn'] == 'coins';
             return ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 32), children: [
-              _TotalHero(label: 'Agent salary (${d['period'] ?? ''})', amount: usd(s['usd']), note: inCoins ? '\$20 se kam: ${fmt(asInt(s['coins']))} gold mein milegi' : 'USD mein milegi'),
+              _TotalHero(label: 'Agent salary (${d['period'] ?? ''})', amount: usd(s['usd']), note: inCoins ? 'Under \$20: paid as ${fmt(asInt(s['coins']))} gold' : 'Paid in USD'),
               const SizedBox(height: 12),
               _Card(
                 title: 'Hosts (${hosts.length})',
                 child: hosts.isEmpty
-                    ? const Text('Abhi koi host nahi', style: TextStyle(color: AppColors.muted))
+                    ? const Text('No hosts yet', style: TextStyle(color: AppColors.muted))
                     : Column(children: [
                         for (final h in hosts)
                           _personRow(context, _m(h['host']), usd(h['agentUsd']),
@@ -472,7 +472,7 @@ class _TotalHero extends StatelessWidget {
 }
 
 const _monthPeriods = ['this', 'last'];
-const _monthLabels = ['Ye mahina', 'Pichla mahina'];
+const _monthLabels = ['This month', 'Last month'];
 
 class BdBillScreen extends StatelessWidget {
   const BdBillScreen({super.key});
@@ -487,18 +487,18 @@ class BdBillScreen extends StatelessWidget {
             final p = _m(d['pay']);
             final ags = _l(d['agencies']);
             return ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 32), children: [
-              _TotalHero(label: 'Kul salary (${d['month'] ?? ''})', amount: usd(p['total']), note: 'Level ${p['level'] ?? 0}'),
+              _TotalHero(label: 'Total salary (${d['month'] ?? ''})', amount: usd(p['total']), note: 'Level ${p['level'] ?? 0}'),
               const SizedBox(height: 12),
-              _Card(title: 'Hisaab', child: Column(children: [
-                _row('Agencies ki income', usd(p['income'])),
+              _Card(title: 'Breakdown', child: Column(children: [
+                _row('Agency income', usd(p['income'])),
                 _row('Fixed salary', usd(p['fixedSalary'])),
                 _row('Commission ${(_d(p['commissionRate']) * 100).toStringAsFixed(0)}%', usd(p['commission'])),
-                const Text('\$20 se kam income wali agency shamil nahi hoti.', style: TextStyle(color: AppColors.muted, fontSize: 12)),
+                const Text('Agencies with income under \$20 are not counted.', style: TextStyle(color: AppColors.muted, fontSize: 12)),
               ])),
               const SizedBox(height: 12),
               _Card(title: 'Agencies (${ags.length})', child: Column(children: [
                 for (final a in ags) _personRow(context, _m(a['agency']), usd(a['usd']), onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AgencyBillScreen(sid: asInt(_m(a['agency'])['sid']))))),
-                if (ags.isEmpty) const Text('Abhi koi agency nahi', style: TextStyle(color: AppColors.muted)),
+                if (ags.isEmpty) const Text('No agencies yet', style: TextStyle(color: AppColors.muted)),
               ])),
             ]);
           },
@@ -521,10 +521,10 @@ class SuperAdminBillScreen extends StatelessWidget {
             final rc = _m(p['recruit']);
             final ags = _l(d['agencies']);
             return ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 32), children: [
-              _TotalHero(label: 'Kul salary (${d['month'] ?? ''})', amount: usd(p['total']), note: 'Level ${p['level'] ?? 0}'),
+              _TotalHero(label: 'Total salary (${d['month'] ?? ''})', amount: usd(p['total']), note: 'Level ${p['level'] ?? 0}'),
               const SizedBox(height: 12),
-              _Card(title: 'Hisaab', child: Column(children: [
-                _row('Sab agencies ki income', usd(p['income'])),
+              _Card(title: 'Breakdown', child: Column(children: [
+                _row('Income of all agencies', usd(p['income'])),
                 _row('Fixed salary', usd(p['fixedSalary'])),
                 _row('Commission ${(_d(p['commissionRate']) * 100).toStringAsFixed(0)}%', usd(p['commission'])),
               ])),
@@ -533,17 +533,17 @@ class SuperAdminBillScreen extends StatelessWidget {
                 title: 'Recruit reward',
                 trailing: Pill('LV ${rc['level'] ?? 0}', color: AppColors.mehndi),
                 child: Column(children: [
-                  _row('Seedhi agencies ki income', usd(rc['income'])),
+                  _row('Direct agency income', usd(rc['income'])),
                   _row('Gold', fmt(asInt(rc['coins']))),
                   _row('Beans', fmt(asInt(rc['beans']))),
                 ]),
               ),
               const SizedBox(height: 12),
-              const Text('Hafta aur mahina Owner control room se band karta hai; slips "Meri salary slips" mein aati hain.', style: TextStyle(color: AppColors.muted, fontSize: 12)),
+              const Text('The Owner closes weeks and months from the control room; slips appear in "My salary slips".', style: TextStyle(color: AppColors.muted, fontSize: 12)),
               const SizedBox(height: 12),
               _Card(title: 'Agencies (${ags.length})', child: Column(children: [
                 for (final a in ags) _personRow(context, _m(a['agency']), usd(a['usd']), sub: 'BD: ${_m(a['bd'])['name'] ?? 'Seedhi'}', onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AgencyBillScreen(sid: asInt(_m(a['agency'])['sid']))))),
-                if (ags.isEmpty) const Text('Abhi koi agency nahi', style: TextStyle(color: AppColors.muted)),
+                if (ags.isEmpty) const Text('No agencies yet', style: TextStyle(color: AppColors.muted)),
               ])),
             ]);
           },
@@ -560,7 +560,7 @@ class SettlementsScreen extends StatelessWidget {
   static const _kinds = {'host': 'Host salary', 'agency': 'Agency salary', 'bd': 'BD salary', 'superadmin': 'Super Admin salary', 'recruit': 'Recruit reward'};
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Meri salary slips')),
+        appBar: AppBar(title: const Text('My salary slips')),
         body: _Loader(
           path: '/earnings/settlements',
           periods: const [],
@@ -572,7 +572,7 @@ class SettlementsScreen extends StatelessWidget {
                 SizedBox(height: 140),
                 Icon(Icons.receipt_long, size: 48, color: AppColors.muted),
                 SizedBox(height: 10),
-                Center(child: Text('Hafta ya mahina band hone par slip yahan aayegi', style: TextStyle(color: AppColors.muted))),
+                Center(child: Text('Your slip shows here when a week or month is closed', style: TextStyle(color: AppColors.muted))),
               ]);
             }
             return ListView.separated(
@@ -594,12 +594,12 @@ class SettlementsScreen extends StatelessWidget {
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text(_kinds[s['kind']] ?? '${s['kind']}', style: display(17)),
-                        Text('${s['period_type'] == 'week' ? 'Hafta' : 'Mahina'} ${s['period_key']}', style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+                        Text('${s['period_type'] == 'week' ? 'Week' : 'Month'} ${s['period_key']}', style: const TextStyle(color: AppColors.muted, fontSize: 12)),
                         const SizedBox(height: 4),
                         Text(parts.isEmpty ? '-' : parts.join(' + '), style: const TextStyle(color: AppColors.zari, fontWeight: FontWeight.w800)),
                       ]),
                     ),
-                    Pill(paid ? 'Mil gayi' : 'Baqi', color: paid ? AppColors.firozi : AppColors.raised),
+                    Pill(paid ? 'Paid' : 'Pending', color: paid ? AppColors.firozi : AppColors.raised),
                   ]),
                 );
               },
@@ -673,33 +673,33 @@ class _ResellerCenterScreenState extends State<ResellerCenterScreen> {
                   _TotalHero(
                     label: me.resellerType == 'public' ? 'Public reseller' : 'Private reseller',
                     amount: '${fmt(me.coins)} gold',
-                    note: me.resellerSuspended ? 'Suspend hai: Super Admin se rabta karein' : 'Bechne ka rate: ${fmt(asInt(_m(p['sellRange'])['min']))}–${fmt(asInt(_m(p['sellRange'])['max']))} gold per \$1',
+                    note: me.resellerSuspended ? 'Suspended: contact your Super Admin' : 'Selling rate: ${fmt(asInt(_m(p['sellRange'])['min']))}–${fmt(asInt(_m(p['sellRange'])['max']))} gold per \$1',
                   ),
                   const SizedBox(height: 12),
                   Row(children: [
-                    Expanded(child: FilledButton.icon(onPressed: me.resellerSuspended ? null : () => _sellSheet(p), icon: const Icon(Icons.send), label: const Text('Gold bechein'))),
+                    Expanded(child: FilledButton.icon(onPressed: me.resellerSuspended ? null : () => _sellSheet(p), icon: const Icon(Icons.send), label: const Text('Sell gold'))),
                     const SizedBox(width: 10),
-                    Expanded(child: OutlinedButton.icon(onPressed: me.resellerSuspended ? null : () => _salarySheet(p), icon: const Icon(Icons.payments), label: const Text('Salary dein'))),
+                    Expanded(child: OutlinedButton.icon(onPressed: me.resellerSuspended ? null : () => _salarySheet(p), icon: const Icon(Icons.payments), label: const Text('Pay salary'))),
                   ]),
                   const SizedBox(height: 12),
                 ],
                 if (me.role == 'superadmin') ...[
                   _Card(title: 'Super Admin', child: Column(children: [
-                    ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.person_add, color: AppColors.zari), title: const Text('Reseller banayein'), onTap: () => _grantSheet(p)),
-                    ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.add_card, color: AppColors.zari), title: const Text('Recharge darj karein'), subtitle: const Text('USD/USDT mil jane ke baad'), onTap: () => _rechargeSheet(p)),
-                    ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.block, color: AppColors.mehndi), title: const Text('Suspend / bahal karein'), onTap: _suspendSheet),
+                    ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.person_add, color: AppColors.zari), title: const Text('Add reseller'), onTap: () => _grantSheet(p)),
+                    ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.add_card, color: AppColors.zari), title: const Text('Record recharge'), subtitle: const Text('After USD/USDT is received'), onTap: () => _rechargeSheet(p)),
+                    ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.block, color: AppColors.mehndi), title: const Text('Suspend / restore'), onTap: _suspendSheet),
                   ])),
                   const SizedBox(height: 12),
                 ],
-                _Card(title: 'Bikri', child: Column(children: [
+                _Card(title: 'Sales', child: Column(children: [
                   for (final s in _l(d['sales']))
                     _row('${s['buyer_name']} (${s['buyer_sid']})${asInt(s['fine']) > 0 ? ' · jurmana' : ''}', '${fmt(asInt(s['coins']))} @ ${fmt(asInt(s['rate']))}'),
-                  if (_l(d['sales']).isEmpty) const Text('Abhi koi bikri nahi', style: TextStyle(color: AppColors.muted)),
+                  if (_l(d['sales']).isEmpty) const Text('No sales yet', style: TextStyle(color: AppColors.muted)),
                 ])),
                 const SizedBox(height: 12),
                 _Card(title: 'Recharge history', child: Column(children: [
                   for (final r in _l(d['recharges'])) _row(usd(r['usd']), '+${fmt(asInt(r['coins']))} gold'),
-                  if (_l(d['recharges']).isEmpty) const Text('Abhi koi recharge nahi', style: TextStyle(color: AppColors.muted)),
+                  if (_l(d['recharges']).isEmpty) const Text('No recharges yet', style: TextStyle(color: AppColors.muted)),
                 ])),
               ]),
             ),
@@ -728,7 +728,7 @@ class _ResellerCenterScreenState extends State<ResellerCenterScreen> {
             ],
             if (preview != null) preview(ctrls),
             const SizedBox(height: 8),
-            FilledButton(onPressed: () => Navigator.pop(c, {for (final e in ctrls.entries) e.key: e.value.text.trim()}), child: const Text('Jari rakhein')),
+            FilledButton(onPressed: () => Navigator.pop(c, {for (final e in ctrls.entries) e.key: e.value.text.trim()}), child: const Text('Continue')),
           ]),
         ),
       ),
@@ -740,44 +740,44 @@ class _ResellerCenterScreenState extends State<ResellerCenterScreen> {
 
   Future<void> _sellSheet(Map<String, dynamic> p) async {
     final range = _m(p['sellRange']);
-    final r = await _form('Gold bechein', [('sid', 'Khareedar ki ID', true), ('usd', 'Kitne \$ mile', true), ('coins', 'Kitna gold dena hai', true)], preview: (c) {
+    final r = await _form('Sell gold', [('sid', 'Buyer ID', true), ('usd', 'Dollars received', true), ('coins', 'Gold to give', true)], preview: (c) {
       final u = double.tryParse(c['usd']!.text) ?? 0;
       final g = int.tryParse(c['coins']!.text) ?? 0;
-      if (u <= 0 || g <= 0) return Text('Rate ${fmt(asInt(range['min']))}–${fmt(asInt(range['max']))} gold per \$1 hona chahiye', style: const TextStyle(color: AppColors.muted));
+      if (u <= 0 || g <= 0) return Text('Rate must be ${fmt(asInt(range['min']))}–${fmt(asInt(range['max']))} gold per \$1', style: const TextStyle(color: AppColors.muted));
       final rate = (g / u).round();
       final low = rate < asInt(range['min']);
       final high = rate > asInt(range['max']);
       return Text(
-        low ? 'Rate $rate kam hai: ${fmt(asInt(p['undersellFine']))} gold jurmana aur suspend' : high ? 'Rate $rate zyada hai: ye bikri nahi hogi' : 'Rate $rate theek hai',
+        low ? 'Rate $rate is too low: ${fmt(asInt(p['undersellFine']))} gold fine and suspension' : high ? 'Rate $rate is too high: this sale will not go through' : 'Rate $rate is fine',
         style: TextStyle(color: low || high ? AppColors.mehndi : AppColors.firozi, fontWeight: FontWeight.w700),
       );
     });
     if (r == null) return;
     final sid = int.tryParse(r['sid']!), u = double.tryParse(r['usd']!), g = int.tryParse(r['coins']!);
     if (sid == null || u == null || g == null) return;
-    await _post('/reseller/sell', {'toSid': sid, 'usd': u, 'coins': g}, (x) => x['fined'] != null && asInt(x['fined']) > 0 ? 'Bik gaya, magar jurmana laga aur suspend' : 'Transfer ho gaya');
+    await _post('/reseller/sell', {'toSid': sid, 'usd': u, 'coins': g}, (x) => x['fined'] != null && asInt(x['fined']) > 0 ? 'Sold, but fined and suspended' : 'Transfer done');
   }
 
   Future<void> _salarySheet(Map<String, dynamic> p) async {
     final tiers = _l(p['salaryTiers']);
     final basic = asInt(p['basicCoinsPerUsd']);
-    final r = await _form('Agency ko salary dein', [('sid', 'Agency ki ID', true), ('usd', 'Salary (\$)', true)], preview: (c) {
+    final r = await _form('Pay agency salary', [('sid', 'Agency ID', true), ('usd', 'Salary (\$)', true)], preview: (c) {
       final u = double.tryParse(c['usd']!.text) ?? 0;
       if (u <= 0) return const SizedBox.shrink();
       final t = _tier(tiers, u);
       final coins = (u * basic).round() + (u * _d(t['bonusPerUsd'])).round();
-      return Text('${fmt(coins)} gold + ${fmt(asInt(t['agentBeans']))} beans + SVIP${t['agentSvip']} agency ko · aap ko ${fmt(asInt(t['resellerBeans']))} beans', style: const TextStyle(color: AppColors.zari));
+      return Text('${fmt(coins)} gold + ${fmt(asInt(t['agentBeans']))} beans + SVIP${t['agentSvip']} to the agency · ${fmt(asInt(t['resellerBeans']))} beans to you', style: const TextStyle(color: AppColors.zari));
     });
     if (r == null) return;
     final sid = int.tryParse(r['sid']!), u = double.tryParse(r['usd']!);
     if (sid == null || u == null) return;
-    await _post('/reseller/pay-salary', {'agencySid': sid, 'usd': u}, (x) => '${fmt(asInt(x['coins']))} gold salary di gayi');
+    await _post('/reseller/pay-salary', {'agencySid': sid, 'usd': u}, (x) => '${fmt(asInt(x['coins']))} gold salary paid');
   }
 
   Future<void> _rechargeSheet(Map<String, dynamic> p) async {
     final tiers = _l(p['rechargeTiers']);
     final basic = asInt(p['basicCoinsPerUsd']);
-    final r = await _form('Recharge darj karein', [('sid', 'Reseller ki ID', true), ('usd', 'Raqam (\$)', true), ('ref', 'Transaction ID', false)], preview: (c) {
+    final r = await _form('Record recharge', [('sid', 'Reseller ID', true), ('usd', 'Amount (\$)', true), ('ref', 'Transaction ID', false)], preview: (c) {
       final u = double.tryParse(c['usd']!.text) ?? 0;
       if (u <= 0) return const SizedBox.shrink();
       final t = _tier(tiers, u);
@@ -787,25 +787,25 @@ class _ResellerCenterScreenState extends State<ResellerCenterScreen> {
     if (r == null) return;
     final sid = int.tryParse(r['sid']!), u = double.tryParse(r['usd']!);
     if (sid == null || u == null || r['ref']!.length < 4) return;
-    await _post('/reseller/recharge', {'sid': sid, 'usd': u, 'txRef': r['ref']}, (x) => '${fmt(asInt(x['coins']))} gold credit ho gaya');
+    await _post('/reseller/recharge', {'sid': sid, 'usd': u, 'txRef': r['ref']}, (x) => '${fmt(asInt(x['coins']))} gold credited');
   }
 
   Future<void> _grantSheet(Map<String, dynamic> p) async {
-    final r = await _form('Reseller banayein', [('sid', 'User ID', true), ('type', 'private ya public', false), ('bond', 'Bond (\$), public ke liye ${p['publicBondUsd']}', true)]);
+    final r = await _form('Add reseller', [('sid', 'User ID', true), ('type', 'private or public', false), ('bond', 'Bond (\$), ${p['publicBondUsd']} for public', true)]);
     if (r == null) return;
     final sid = int.tryParse(r['sid']!);
     final type = r['type']!.toLowerCase() == 'public' ? 'public' : 'private';
     if (sid == null) return;
-    await _post('/reseller/grant', {'sid': sid, 'type': type, 'bondUsd': double.tryParse(r['bond']!) ?? 0}, (_) => 'Reseller ban gaya');
+    await _post('/reseller/grant', {'sid': sid, 'type': type, 'bondUsd': double.tryParse(r['bond']!) ?? 0}, (_) => 'Reseller added');
   }
 
   Future<void> _suspendSheet() async {
-    final r = await _form('Suspend / bahal', [('sid', 'Reseller ki ID', true), ('on', 'suspend ya bahal', false)]);
+    final r = await _form('Suspend / restore', [('sid', 'Reseller ID', true), ('on', 'suspend or restore', false)]);
     if (r == null) return;
     final sid = int.tryParse(r['sid']!);
     if (sid == null) return;
     final on = r['on']!.toLowerCase().startsWith('s');
-    await _post('/reseller/suspend', {'sid': sid, 'suspended': on}, (_) => on ? 'Suspend kar diya' : 'Bahal kar diya');
+    await _post('/reseller/suspend', {'sid': sid, 'suspended': on}, (_) => on ? 'Suspended' : 'Restored');
   }
 }
 
@@ -836,17 +836,17 @@ class PolicyScreen extends StatelessWidget {
               final rs = _m(d['reseller']);
               return TabBarView(children: [
                 _table(
-                  'Haftawar. Har 10 gold par 3 diamond. Bonus ke liye target aur 5 din / 10 ghante mic dono zaroori.',
+                  'Weekly. 3 diamonds for every 10 gold. The bonus needs both the target and 5 days / 10 hours on mic.',
                   ['LV', 'Gold target', 'Host \$', 'Agent \$'],
                   [for (final l in _l(host['levels'])) ['${l['level']}', fmt(asInt(l['coinTarget'])), usd(l['hostSalary']), usd(l['agentSalary'])]],
                 ),
                 _table(
-                  'Mahana. Commission ${(_d(_m(bd['commission'])['base']) * 100).round()}% + ${(_d(_m(bd['commission'])['event']) * 100).round()}% event. \$20 se kam wali agency shamil nahi.',
+                  'Monthly. Commission ${(_d(_m(bd['commission'])['base']) * 100).round()}% + ${(_d(_m(bd['commission'])['event']) * 100).round()}% event. Agencies under \$20 are not counted.',
                   ['LV', 'Agency income', 'Fixed salary'],
                   [for (final l in _l(bd['levels'])) ['${l['level']}', usd(l['agencyIncome']), usd(l['fixedSalary'])]],
                 ),
                 _table(
-                  'Mahana. Commission ${(_d(_m(sa['commission'])['base']) * 100).round()}% + ${(_d(_m(sa['commission'])['event']) * 100).round()}% event. Neeche recruit rewards bhi.',
+                  'Monthly. Commission ${(_d(_m(sa['commission'])['base']) * 100).round()}% + ${(_d(_m(sa['commission'])['event']) * 100).round()}% event. Recruit rewards below.',
                   ['LV', 'Income', 'Fixed', 'Recruit gold'],
                   [
                     for (var i = 0; i < _l(sa['levels']).length; i++)
@@ -859,7 +859,7 @@ class PolicyScreen extends StatelessWidget {
                   ],
                 ),
                 _table(
-                  'Basic ${fmt(asInt(rs['basicCoinsPerUsd']))} gold/\$. Bechne ka rate ${fmt(asInt(_m(rs['sellRange'])['min']))}–${fmt(asInt(_m(rs['sellRange'])['max']))}. Kam rate par ${fmt(asInt(rs['undersellFine']))} jurmana. Public bond \$${rs['publicBondUsd']}.',
+                  'Basic ${fmt(asInt(rs['basicCoinsPerUsd']))} gold/\$. Selling rate ${fmt(asInt(_m(rs['sellRange'])['min']))}–${fmt(asInt(_m(rs['sellRange'])['max']))}. Selling below the rate: ${fmt(asInt(rs['undersellFine']))} fine. Public bond \$${rs['publicBondUsd']}.',
                   ['Recharge', 'Bonus/\$', 'Beans', 'SVIP'],
                   [for (final t in _l(rs['rechargeTiers'])) ['\$${t['minUsd']}+', fmt(asInt(t['bonusPerUsd'])), fmt(asInt(t['beans'])), t['svip'] == null ? '-' : 'SVIP${t['svip']}']],
                 ),

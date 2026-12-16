@@ -20,7 +20,7 @@ class Billing {
 
   void start(Session s) {
     _session = s;
-    _sub ??= _iap.purchaseStream.listen(_onPurchases, onError: (Object _) => _say('Purchase mein masla aaya'));
+    _sub ??= _iap.purchaseStream.listen(_onPurchases, onError: (Object _) => _say('Purchase failed'));
   }
 
   Future<void> load(Set<String> ids) async {
@@ -39,7 +39,7 @@ class Billing {
   /// Starts the Play Store purchase sheet. Returns an error to show, or null.
   Future<String?> buy(String productId) async {
     final pd = products[productId];
-    if (pd == null) return available ? 'Ye item Play Store par abhi set nahi' : 'Play Store abhi dastiyab nahi';
+    if (pd == null) return available ? 'This item is not set up on Play Store yet' : 'Play Store is not available right now';
     await _iap.buyConsumable(purchaseParam: PurchaseParam(productDetails: pd));
     return null;
   }
@@ -60,15 +60,15 @@ class Billing {
           });
           s.setCoins(asInt(res['coins']));
           await s.refresh();
-          _say(p.productID.startsWith('bundle_') ? 'Bundle mil gaya! Tohfe aap ke account mein' : 'Gold add ho gaya');
+          _say(p.productID.startsWith('bundle_') ? 'Bundle received! Rewards added to your account' : 'Gold added');
           if (p.pendingCompletePurchase) await _iap.completePurchase(p);
         } catch (e) {
           // already credited before: finish it so Play doesn't refund
-          if ('$e'.contains('pehle hi') && p.pendingCompletePurchase) await _iap.completePurchase(p);
+          if ('$e'.contains('already') && p.pendingCompletePurchase) await _iap.completePurchase(p);
           _say('$e');
         }
       } else if (p.status == PurchaseStatus.error) {
-        _say(p.error?.message ?? 'Purchase nahi hui');
+        _say(p.error?.message ?? 'Purchase not completed');
       }
     }
   }

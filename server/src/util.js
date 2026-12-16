@@ -22,16 +22,16 @@ export function authRequired(db) {
   return wrap(async (req, _res, next) => {
     const h = req.headers.authorization || '';
     const token = h.startsWith('Bearer ') ? h.slice(7) : null;
-    if (!token) throw new HttpError(401, 'Login zaroori hai');
+    if (!token) throw new HttpError(401, 'Login required');
     let payload;
     try {
       payload = verifyToken(token);
     } catch {
-      throw new HttpError(401, 'Token ghalat ya expire');
+      throw new HttpError(401, 'Token invalid or expired');
     }
     const user = await db('users').where({ id: payload.uid }).first();
-    if (!user) throw new HttpError(401, 'User nahi mila');
-    if (user.banned) throw new HttpError(403, 'Account band hai');
+    if (!user) throw new HttpError(401, 'User not found');
+    if (user.banned) throw new HttpError(403, 'This account is banned');
     req.user = user;
     next();
   });
@@ -39,7 +39,7 @@ export function authRequired(db) {
 
 export function requireRole(...roles) {
   return (req, _res, next) => {
-    if (!roles.includes(req.user.role)) return next(new HttpError(403, 'Is kaam ki ijazat nahi'));
+    if (!roles.includes(req.user.role)) return next(new HttpError(403, 'You are not allowed to do this'));
     next();
   };
 }
@@ -100,15 +100,15 @@ export function privateUser(u) {
 export async function changeBalance(trx, userId, currency, amount, type, ref = '') {
   const col = currency === 'coins' ? 'coins' : currency === 'beans' ? 'beans' : 'diamonds';
   const user = await trx('users').where({ id: userId }).first();
-  if (!user) throw new HttpError(404, 'User nahi mila');
+  if (!user) throw new HttpError(404, 'User not found');
   const next = Number(user[col]) + Number(amount);
-  if (next < 0) throw new HttpError(400, currency === 'coins' ? 'Coins kam hain' : 'Diamonds kam hain');
+  if (next < 0) throw new HttpError(400, currency === 'coins' ? 'Not enough coins' : 'Not enough diamonds');
   // guarded update so two parallel requests cannot both spend the same coins
   const updated = await trx('users')
     .where({ id: userId })
     .andWhere(col, '>=', amount < 0 ? -amount : 0)
     .update({ [col]: trx.raw(`${col} + ?`, [amount]) });
-  if (!updated) throw new HttpError(400, 'Balance kam hai');
+  if (!updated) throw new HttpError(400, 'Not enough balance');
   const after = await trx('users').where({ id: userId }).first(col);
   const next2 = Number(after[col]);
   await trx('wallet_txn').insert({

@@ -250,7 +250,7 @@ class _ComboStrip extends StatelessWidget {
           const SizedBox(width: 8),
           Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
             Text(f.from.name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
-            Text('ne ${f.to?.name ?? ''} ko ${f.giftName}', style: const TextStyle(fontSize: 11, color: AppColors.ivory)),
+            Text('sent ${f.giftName} to ${f.to?.name ?? ''}', style: const TextStyle(fontSize: 11, color: AppColors.ivory)),
           ]),
           const SizedBox(width: 6),
           GiftIcon(id: f.giftId, size: 38),
@@ -325,7 +325,7 @@ class _BigGift extends StatelessWidget {
             const SizedBox(height: 10),
             Text('${fx.giftName} x${fx.qty}', style: display(34, color: AppColors.zari)),
             const SizedBox(height: 6),
-            Text('${fx.from.name}  ne  ${fx.to?.name ?? ''}  ko bheja', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+            Text('${fx.from.name} sent it to ${fx.to?.name ?? ''}', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
           ]),
         ]),
       ),

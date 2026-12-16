@@ -75,7 +75,7 @@ class _StickerSheetState extends State<_StickerSheet> {
           if (!unlocked)
             Padding(
               padding: const EdgeInsets.only(top: 8),
-              child: Text('Ye pack SVIP${p['minSvip']} se khulta hai', style: const TextStyle(color: AppColors.zari, fontWeight: FontWeight.w700)),
+              child: Text('This pack unlocks at SVIP${p['minSvip']}', style: const TextStyle(color: AppColors.zari, fontWeight: FontWeight.w700)),
             ),
           Expanded(
             child: GridView.builder(

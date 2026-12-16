@@ -44,10 +44,10 @@ class Realtime {
   Future<Map<String, dynamic>> request(String event, Map<String, dynamic> data) {
     final c = Completer<Map<String, dynamic>>();
     final s = _socket;
-    if (s == null) return Future.value({'ok': false, 'error': 'Connection nahi'});
+    if (s == null) return Future.value({'ok': false, 'error': 'No connection'});
     s.emitWithAck(event, data, ack: (dynamic res) {
       if (!c.isCompleted) c.complete(res is Map ? Map<String, dynamic>.from(res) : {'ok': false});
     });
-    return c.future.timeout(const Duration(seconds: 8), onTimeout: () => {'ok': false, 'error': 'Server jawab nahi de raha'});
+    return c.future.timeout(const Duration(seconds: 8), onTimeout: () => {'ok': false, 'error': 'The server is not responding'});
   }
 }

@@ -29,8 +29,8 @@ export default function resellerRoutes(db) {
   const r = Router();
 
   const requireReseller = (u) => {
-    if (!u.reseller_type) throw new HttpError(403, 'Aap reseller nahi');
-    if (u.reseller_suspended) throw new HttpError(403, 'Aap ka reseller status suspend hai');
+    if (!u.reseller_type) throw new HttpError(403, 'You are not a reseller');
+    if (u.reseller_suspended) throw new HttpError(403, 'Your reseller status is suspended');
   };
 
   r.get('/me', wrap(async (req, res) => {
@@ -44,41 +44,41 @@ export default function resellerRoutes(db) {
 
   // Super Admin makes someone a reseller (bond is collected outside the app).
   r.post('/grant', wrap(async (req, res) => {
-    if (!['superadmin', 'owner'].includes(req.user.role)) throw new HttpError(403, 'Sirf Super Admin ya Owner');
+    if (!['superadmin', 'owner'].includes(req.user.role)) throw new HttpError(403, 'Only Super Admin or Owner');
     const body = z.object({ sid: z.number().int(), type: z.enum(['private', 'public']), bondUsd: z.number().min(0).default(0) }).parse(req.body);
     const u = await db('users').where({ sid: body.sid }).first();
-    if (!u) throw new HttpError(404, 'User nahi mila');
+    if (!u) throw new HttpError(404, 'User not found');
     if (u.reseller_cancelled_ms && Date.now() - Number(u.reseller_cancelled_ms) < RESELLER_REAPPLY_COOLDOWN_DAYS * DAY) {
-      throw new HttpError(400, `Reseller chhorne ke ${RESELLER_REAPPLY_COOLDOWN_DAYS} din tak dobara nahi ban sakte`);
+      throw new HttpError(400, `You cannot become a reseller again for ${RESELLER_REAPPLY_COOLDOWN_DAYS} days after leaving`);
     }
-    if (body.type === 'public' && body.bondUsd < PUBLIC_RESELLER_BOND_USD) throw new HttpError(400, `Public reseller ke liye kam az kam $${PUBLIC_RESELLER_BOND_USD} bond`);
+    if (body.type === 'public' && body.bondUsd < PUBLIC_RESELLER_BOND_USD) throw new HttpError(400, `A public reseller needs a bond of at least $${PUBLIC_RESELLER_BOND_USD}`);
     await db('users').where({ id: u.id }).update({ reseller_type: body.type, reseller_bond_usd: body.bondUsd, reseller_suspended: false });
     res.json({ ok: true, user: privateUser(await db('users').where({ id: u.id }).first()) });
   }));
 
   r.post('/suspend', wrap(async (req, res) => {
-    if (!['superadmin', 'owner'].includes(req.user.role)) throw new HttpError(403, 'Sirf Super Admin ya Owner');
+    if (!['superadmin', 'owner'].includes(req.user.role)) throw new HttpError(403, 'Only Super Admin or Owner');
     const body = z.object({ sid: z.number().int(), suspended: z.boolean() }).parse(req.body);
     await db('users').where({ sid: body.sid }).update({ reseller_suspended: body.suspended });
     res.json({ ok: true });
   }));
 
   r.post('/cancel', wrap(async (req, res) => {
-    if (!req.user.reseller_type) throw new HttpError(400, 'Aap reseller nahi');
+    if (!req.user.reseller_type) throw new HttpError(400, 'You are not a reseller');
     await db('users').where({ id: req.user.id }).update({ reseller_type: null, reseller_cancelled_ms: Date.now() });
     res.json({ ok: true });
   }));
 
   // Super Admin records a USD/USDT payment received from a reseller and credits gold.
   r.post('/recharge', wrap(async (req, res) => {
-    if (!['superadmin', 'owner'].includes(req.user.role)) throw new HttpError(403, 'Sirf Super Admin ya Owner');
+    if (!['superadmin', 'owner'].includes(req.user.role)) throw new HttpError(403, 'Only Super Admin or Owner');
     const body = z.object({ sid: z.number().int(), usd: z.number().positive().max(1_000_000), txRef: z.string().min(4).max(120) }).parse(req.body);
     const u = await db('users').where({ sid: body.sid }).first();
-    if (!u || !u.reseller_type) throw new HttpError(400, 'Ye user reseller nahi');
+    if (!u || !u.reseller_type) throw new HttpError(400, 'This user is not a reseller');
     const calc = resellerRecharge(body.usd);
     await db.transaction(async (trx) => {
       const dup = await trx('reseller_recharges').where({ tx_ref: body.txRef }).first();
-      if (dup) throw new HttpError(409, 'Ye payment pehle hi darj hai');
+      if (dup) throw new HttpError(409, 'This payment is already recorded');
       await trx('reseller_recharges').insert({ reseller_id: u.id, usd: body.usd, coins: calc.coins, beans: calc.beans, tx_ref: body.txRef, by_id: req.user.id, created_ms: Date.now() });
       await changeBalance(trx, u.id, 'coins', calc.coins, 'recharge', `reseller:${body.txRef}`);
       if (calc.beans) await changeBalance(trx, u.id, 'beans', calc.beans, 'reward', `reseller:${body.txRef}`);
@@ -94,12 +94,12 @@ export default function resellerRoutes(db) {
     requireReseller(me);
     const body = z.object({ toSid: z.number().int(), usd: z.number().positive(), coins: z.number().int().positive() }).parse(req.body);
     const buyer = await db('users').where({ sid: body.toSid }).first();
-    if (!buyer) throw new HttpError(404, 'User nahi mila');
-    if (buyer.id === me.id) throw new HttpError(400, 'Khud ko nahi bech sakte');
-    if (me.reseller_type === 'private' && !sameTeam(me, buyer)) throw new HttpError(403, 'Private reseller sirf apni team ko bech sakta hai');
+    if (!buyer) throw new HttpError(404, 'User not found');
+    if (buyer.id === me.id) throw new HttpError(400, 'You cannot sell to yourself');
+    if (me.reseller_type === 'private' && !sameTeam(me, buyer)) throw new HttpError(403, 'A private reseller can only sell to their own team');
     const rate = Math.round(body.coins / body.usd);
     const check = checkResellerPrice(rate);
-    if (!check.ok && check.reason === 'above') throw new HttpError(400, `Rate ${rate} gold/$ policy se zyada hai (max 21,000)`);
+    if (!check.ok && check.reason === 'above') throw new HttpError(400, `Rate ${rate} gold/$ is above the policy limit (max 21,000)`);
     const result = await db.transaction(async (trx) => {
       let bal = await changeBalance(trx, me.id, 'coins', -body.coins, 'transfer', `sale:${buyer.sid}`);
       await changeBalance(trx, buyer.id, 'coins', body.coins, 'transfer', `from-reseller:${me.sid}`);
@@ -122,7 +122,7 @@ export default function resellerRoutes(db) {
     requireReseller(me);
     const body = z.object({ agencySid: z.number().int(), usd: z.number().positive() }).parse(req.body);
     const agency = await db('users').where({ sid: body.agencySid }).first();
-    if (!agency || agency.role !== 'agency') throw new HttpError(400, 'Ye agency nahi');
+    if (!agency || agency.role !== 'agency') throw new HttpError(400, 'This user is not an agency');
     const calc = resellerSalaryPayout(body.usd);
     await db.transaction(async (trx) => {
       await changeBalance(trx, me.id, 'coins', -calc.coins, 'transfer', `salary:${agency.sid}`);

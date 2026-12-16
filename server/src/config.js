@@ -20,26 +20,26 @@ export const SEAT_COUNT = 15;
 // Gift catalogue. `tab` groups the gift panel; the app draws each gift from
 // assets/3d/<id>.png. Big gifts get the full-screen celebration.
 export const GIFTS = [
-  { id: 'rose', name: 'Gulab', price: 10, type: 'normal', tab: 'hot' },
-  { id: 'chai', name: 'Chai', price: 20, type: 'normal', tab: 'hot' },
-  { id: 'heart', name: 'Dil', price: 50, type: 'normal', tab: 'hot' },
+  { id: 'rose', name: 'Rose', price: 10, type: 'normal', tab: 'hot' },
+  { id: 'chai', name: 'Tea', price: 20, type: 'normal', tab: 'hot' },
+  { id: 'heart', name: 'Heart', price: 50, type: 'normal', tab: 'hot' },
   { id: 'lollipop', name: 'Lollipop', price: 66, type: 'normal', tab: 'hot' },
   { id: 'mic', name: 'Mic', price: 99, type: 'normal', tab: 'hot' },
   { id: 'cake', name: 'Cake', price: 199, type: 'normal', tab: 'hot' },
-  { id: 'crown', name: 'Taj', price: 299, type: 'normal', tab: 'hot' },
+  { id: 'crown', name: 'Crown', price: 299, type: 'normal', tab: 'hot' },
   { id: 'kiss', name: 'Kiss', price: 120, type: 'normal', tab: 'love' },
   { id: 'teddy', name: 'Teddy', price: 399, type: 'normal', tab: 'love' },
-  { id: 'bouquet', name: 'Guldasta', price: 520, type: 'normal', tab: 'love' },
-  { id: 'love_letter', name: 'Mohabbat nama', price: 666, type: 'normal', tab: 'love' },
-  { id: 'ring', name: 'Angoothi', price: 888, type: 'normal', tab: 'love' },
+  { id: 'bouquet', name: 'Bouquet', price: 520, type: 'normal', tab: 'love' },
+  { id: 'love_letter', name: 'Love letter', price: 666, type: 'normal', tab: 'love' },
+  { id: 'ring', name: 'Ring', price: 888, type: 'normal', tab: 'love' },
   { id: 'car', name: 'Sports car', price: 999, type: 'big', tab: 'royal' },
   { id: 'helicopter', name: 'Helicopter', price: 1999, type: 'big', tab: 'royal' },
   { id: 'rocket', name: 'Rocket', price: 2999, type: 'big', tab: 'royal' },
   { id: 'yacht', name: 'Yacht', price: 4999, type: 'big', tab: 'royal' },
-  { id: 'castle', name: 'Mahal', price: 9999, type: 'big', tab: 'royal' },
-  { id: 'dragon', name: 'Azdaha', price: 19999, type: 'big', tab: 'royal' },
-  { id: 'lion', name: 'Sher', price: 29999, type: 'big', tab: 'royal' },
-  { id: 'planet', name: 'Kehkashan', price: 52000, type: 'big', tab: 'royal' },
+  { id: 'castle', name: 'Palace', price: 9999, type: 'big', tab: 'royal' },
+  { id: 'dragon', name: 'Dragon', price: 19999, type: 'big', tab: 'royal' },
+  { id: 'lion', name: 'Lion', price: 29999, type: 'big', tab: 'royal' },
+  { id: 'planet', name: 'Planet', price: 52000, type: 'big', tab: 'royal' },
   { id: 'lucky_clover', name: 'Lucky Clover', price: 10, type: 'lucky', tab: 'lucky' },
 ];
 export const HOST_SHARE = 0.4;
@@ -83,20 +83,20 @@ export function expForLevel(level) {
 // The app draws each item from its id; colours here are for previews only.
 export const STORE_DAYS = [7, 15, 30];
 export const FRAMES = [
-  { id: 'rose_vine', name: 'Gulab bel', price: 30000 },
-  { id: 'firozi_wave', name: 'Firozi lehar', price: 30000 },
-  { id: 'neon_pulse', name: 'Neon dhadkan', price: 60000 },
-  { id: 'zari_crown', name: 'Zari taj', price: 90000 },
-  { id: 'star_orbit', name: 'Sitaron ka chakkar', price: 140000 },
-  { id: 'peacock', name: 'Shahi mor', price: 260000 },
-  { id: 'phoenix', name: 'Qaqnus ke par', price: 400000 },
-  { id: 'galaxy', name: 'Kehkashan', price: 650000 },
+  { id: 'rose_vine', name: 'Rose vine', price: 30000 },
+  { id: 'firozi_wave', name: 'Turquoise wave', price: 30000 },
+  { id: 'neon_pulse', name: 'Neon pulse', price: 60000 },
+  { id: 'zari_crown', name: 'Golden crown', price: 90000 },
+  { id: 'star_orbit', name: 'Star orbit', price: 140000 },
+  { id: 'peacock', name: 'Royal peacock', price: 260000 },
+  { id: 'phoenix', name: 'Phoenix wings', price: 400000 },
+  { id: 'galaxy', name: 'Galaxy', price: 650000 },
   // animated picture frames (app: assets/frames/<id>.webp)
-  { id: 'f_gulab', name: 'Gulab ka haar', price: 120000, animated: true },
-  { id: 'f_dil', name: 'Dil ki dhadkan', price: 150000, animated: true },
-  { id: 'f_sitare', name: 'Sitaron ka jhoomar', price: 200000, animated: true },
-  { id: 'f_heera', name: 'Heeron ka taj', price: 350000, animated: true },
-  { id: 'f_azdaha', name: 'Sone ka azdaha', price: 800000, animated: true },
+  { id: 'f_gulab', name: 'Rose wreath', price: 120000, animated: true },
+  { id: 'f_dil', name: 'Heartbeat', price: 150000, animated: true },
+  { id: 'f_sitare', name: 'Moon and stars', price: 200000, animated: true },
+  { id: 'f_heera', name: 'Crystal crown', price: 350000, animated: true },
+  { id: 'f_azdaha', name: 'Golden dragon', price: 800000, animated: true },
 ];
 
 // Animated frames that come with a job. Shown when no bought frame is worn.
@@ -112,13 +112,13 @@ export const ROLE_FRAMES = {
 // Inside a room: the owner and the room's admins (supervisors).
 export const ROOM_ROLE_FRAMES = { owner: 'role_room_owner', admin: 'role_room_admin' };
 export const RIDES = [
-  { id: 'rickshaw', name: 'Rangeela rickshaw', price: 40000 },
+  { id: 'rickshaw', name: 'Colorful rickshaw', price: 40000 },
   { id: 'bike', name: 'Sports bike', price: 70000 },
   { id: 'truck_art', name: 'Truck art', price: 150000 },
-  { id: 'sports_car', name: 'Lal sports car', price: 220000 },
-  { id: 'royal_horse', name: 'Shahi ghora', price: 380000 },
-  { id: 'magic_carpet', name: 'Uran khatola', price: 520000 },
-  { id: 'dragon', name: 'Azdaha', price: 900000 },
+  { id: 'sports_car', name: 'Red sports car', price: 220000 },
+  { id: 'royal_horse', name: 'Royal horse', price: 380000 },
+  { id: 'magic_carpet', name: 'Magic carpet', price: 520000 },
+  { id: 'dragon', name: 'Dragon', price: 900000 },
   { id: 'jet', name: 'Private jet', price: 1300000 },
 ];
 // Ride every SVIP level gets for free (index = level)
@@ -127,25 +127,25 @@ export const QUEEN_RIDE = 'royal_horse';
 
 // Sticker items are 3D image keys: the app draws assets/3d/<key>.png.
 export const STICKER_PACKS = [
-  { id: 'mehfil', name: 'Mehfil', minSvip: 0, items: ['s_joy', 's_hearteyes', 's_party', 's_cool', 's_cry', 's_angry', 's_clap', 's_pray', 'heart', 'fire', 'hundred', 's_rofl', 's_sleep', 's_think', 's_wave', 'party'] },
-  { id: 'pyar', name: 'Pyar', minSvip: 2, items: ['s_sparkheart', 's_arrowheart', 'rose', 'kiss', 's_smilehearts', 'bouquet', 's_hearthands', 's_revolving'] },
-  { id: 'shahi', name: 'Shahi', minSvip: 5, items: ['crown', 'gem', 'lion', 'tiger', 'eagle', 'trophy', 'money_bag', 'rocket'] },
+  { id: 'mehfil', name: 'Party', minSvip: 0, items: ['s_joy', 's_hearteyes', 's_party', 's_cool', 's_cry', 's_angry', 's_clap', 's_pray', 'heart', 'fire', 'hundred', 's_rofl', 's_sleep', 's_think', 's_wave', 'party'] },
+  { id: 'pyar', name: 'Love', minSvip: 2, items: ['s_sparkheart', 's_arrowheart', 'rose', 'kiss', 's_smilehearts', 'bouquet', 's_hearthands', 's_revolving'] },
+  { id: 'shahi', name: 'Royal', minSvip: 5, items: ['crown', 'gem', 'lion', 'tiger', 'eagle', 'trophy', 'money_bag', 'rocket'] },
 ];
 
 // Privileges unlocked by SVIP level. All of these are enforced by the app or server.
 export const SVIP_PRIVILEGES = [
   { key: 'badge', name: 'SVIP badge', from: 1 },
   { key: 'frame', name: 'SVIP frame', from: 1 },
-  { key: 'entry_ride', name: 'Muft entry sawari', from: 1 },
-  { key: 'color_name', name: 'Rangeen naam', from: 2 },
-  { key: 'love_stickers', name: 'Pyar stickers', from: 2 },
+  { key: 'entry_ride', name: 'Free entry ride', from: 1 },
+  { key: 'color_name', name: 'Colored name', from: 2 },
+  { key: 'love_stickers', name: 'Love stickers', from: 2 },
   { key: 'chat_bubble', name: 'Chat bubble', from: 3 },
-  { key: 'mic_wave', name: 'Rangeen mic lehar', from: 3 },
-  { key: 'big_entry', name: 'Bara entry banner', from: 4 },
-  { key: 'royal_stickers', name: 'Shahi stickers', from: 5 },
-  { key: 'anti_kick', name: 'Kick se hifazat', from: 5 },
-  { key: 'store_discount', name: 'Dukaan par 10% chhoot', from: 6 },
-  { key: 'store_discount_20', name: 'Dukaan par 20% chhoot', from: 8 },
+  { key: 'mic_wave', name: 'Colored mic wave', from: 3 },
+  { key: 'big_entry', name: 'Big entry banner', from: 4 },
+  { key: 'royal_stickers', name: 'Royal stickers', from: 5 },
+  { key: 'anti_kick', name: 'Kick protection', from: 5 },
+  { key: 'store_discount', name: '10% off in the store', from: 6 },
+  { key: 'store_discount_20', name: '20% off in the store', from: 8 },
 ];
 export const svipDiscount = (level) => (level >= 8 ? 0.2 : level >= 6 ? 0.1 : 0);
 
@@ -153,21 +153,21 @@ export const svipDiscount = (level) => (level >= 8 ? 0.2 : level >= 6 ? 0.1 : 0)
 // Bundles sold through Google Play (create the same productIds in Play Console
 // as consumable in-app products). `worth` is the gold value shown crossed out.
 export const BUNDLES = [
-  { productId: 'bundle_starter', title: 'Starter bundle', tag: 'Sirf ek dafa', worth: 120000, coins: 30000, items: [{ kind: 'frame', id: 'rose_vine', days: 7 }, { kind: 'ride', id: 'rickshaw', days: 7 }], svip: null, oncePerUser: true },
-  { productId: 'bundle_royal_week', title: 'Shahi hafta', tag: 'Sab se zyada bikne wala', worth: 900000, coins: 150000, items: [{ kind: 'frame', id: 'zari_crown', days: 7 }, { kind: 'ride', id: 'sports_car', days: 7 }], svip: { level: 3, days: 7 } },
-  { productId: 'bundle_mor_mehfil', title: 'Mor mehfil', tag: '-45%', worth: 2200000, coins: 400000, items: [{ kind: 'frame', id: 'peacock', days: 15 }, { kind: 'ride', id: 'royal_horse', days: 15 }], svip: { level: 5, days: 15 } },
-  { productId: 'bundle_azdaha', title: 'Azdaha pack', tag: 'Best value', worth: 6000000, coins: 1200000, items: [{ kind: 'frame', id: 'galaxy', days: 30 }, { kind: 'ride', id: 'dragon', days: 30 }], svip: { level: 7, days: 30 } },
+  { productId: 'bundle_starter', title: 'Starter bundle', tag: 'One time only', worth: 120000, coins: 30000, items: [{ kind: 'frame', id: 'rose_vine', days: 7 }, { kind: 'ride', id: 'rickshaw', days: 7 }], svip: null, oncePerUser: true },
+  { productId: 'bundle_royal_week', title: 'Royal week', tag: 'Best seller', worth: 900000, coins: 150000, items: [{ kind: 'frame', id: 'zari_crown', days: 7 }, { kind: 'ride', id: 'sports_car', days: 7 }], svip: { level: 3, days: 7 } },
+  { productId: 'bundle_mor_mehfil', title: 'Peacock party', tag: '-45%', worth: 2200000, coins: 400000, items: [{ kind: 'frame', id: 'peacock', days: 15 }, { kind: 'ride', id: 'royal_horse', days: 15 }], svip: { level: 5, days: 15 } },
+  { productId: 'bundle_azdaha', title: 'Dragon pack', tag: 'Best value', worth: 6000000, coins: 1200000, items: [{ kind: 'frame', id: 'galaxy', days: 30 }, { kind: 'ride', id: 'dragon', days: 30 }], svip: { level: 7, days: 30 } },
 ];
 
 // Default home slider; the owner panel can replace these (stored in `offers`).
 // `image` names a banner bundled in the app (assets/banners/<image>.webp) or is a full https URL.
 export const DEFAULT_OFFERS = [
-  { title: 'Pehli recharge par double gold', subtitle: 'Sirf naye users ke liye', badge: 'x2', colors: '#E5487D,#F2B544', action: 'recharge', target: '', sort: 1, image: 'recharge' },
-  { title: 'Shahi hafta bundle', subtitle: 'SVIP3 + Zari taj + sports car', badge: '-40%', colors: '#6D3FE0,#27C2B0', action: 'bundle', target: 'bundle_royal_week', sort: 2, image: 'bundle' },
-  { title: 'Naye frames aa gaye', subtitle: 'Kehkashan aur Qaqnus ke par', badge: 'Naya', colors: '#1E9E8F,#3B5BDB', action: 'store', target: 'frame', sort: 3, image: 'frames' },
-  { title: 'SVIP le kar muft sawari', subtitle: 'SVIP8 par Azdaha entry', badge: 'SVIP', colors: '#8E1C2E,#F2B544', action: 'svip', target: '', sort: 4, image: 'svip' },
-  { title: 'PK battle', subtitle: 'Laal ya Neela, apni team jitayein', badge: 'PK', colors: '#B91C1C,#1D4ED8', action: 'none', target: '', sort: 5, image: 'pk' },
-  { title: 'Apni family banayein', subtitle: 'Ranking mein upar aayein', badge: '', colors: '#5B2BB5,#3B82F6', action: 'family', target: '', sort: 6, image: 'family' },
-  { title: 'Rozana inaam', subtitle: '7ve din 5,000 gold', badge: '', colors: '#E0602C,#8A1C3A', action: 'tasks', target: '', sort: 7, image: 'checkin' },
+  { title: 'Double gold on first recharge', subtitle: 'For new users only', badge: 'x2', colors: '#E5487D,#F2B544', action: 'recharge', target: '', sort: 1, image: 'recharge' },
+  { title: 'Royal week bundle', subtitle: 'SVIP3 + Golden crown + sports car', badge: '-40%', colors: '#6D3FE0,#27C2B0', action: 'bundle', target: 'bundle_royal_week', sort: 2, image: 'bundle' },
+  { title: 'New animated frames', subtitle: 'Rose wreath, Golden dragon and more', badge: 'New', colors: '#1E9E8F,#3B5BDB', action: 'store', target: 'frame', sort: 3, image: 'frames' },
+  { title: 'Go SVIP, ride free', subtitle: 'Dragon entry at SVIP8', badge: 'SVIP', colors: '#8E1C2E,#F2B544', action: 'svip', target: '', sort: 4, image: 'svip' },
+  { title: 'PK battle', subtitle: 'Red or Blue, lead your team to victory', badge: 'PK', colors: '#B91C1C,#1D4ED8', action: 'none', target: '', sort: 5, image: 'pk' },
+  { title: 'Create your family', subtitle: 'Climb the ranking together', badge: '', colors: '#5B2BB5,#3B82F6', action: 'family', target: '', sort: 6, image: 'family' },
+  { title: 'Daily rewards', subtitle: '5,000 gold on day 7', badge: '', colors: '#E0602C,#8A1C3A', action: 'tasks', target: '', sort: 7, image: 'checkin' },
 ];
 export const BANNER_IMAGES = ['recharge', 'bundle', 'frames', 'svip', 'pk', 'family', 'checkin'];

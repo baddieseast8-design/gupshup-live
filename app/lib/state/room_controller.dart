@@ -96,7 +96,7 @@ class RoomController extends ChangeNotifier {
         final p = await session.api.get('/rooms/$rid/pk');
         pk = p['pk'] == null ? null : Map<String, dynamic>.from(p['pk'] as Map);
       } catch (_) {}
-      _add(RoomLine('system', 'Sab ka swagat hai! Izzat se baat karein. Gandi baatein, tashaddud aur scam mana hai.'));
+      _add(RoomLine('system', 'Welcome everyone! Be respectful. Abuse, violence and scams are not allowed.'));
       final ann = (room['announcement'] ?? '') as String;
       if (ann.isNotEmpty) _add(RoomLine('announcement', ann));
       await _startVoice();
@@ -128,7 +128,7 @@ class RoomController extends ChangeNotifier {
     final e = await session.api.post('/rooms/$rid/enter', password == null ? {} : {'password': password});
     roomId = asInt(e['roomId']);
     final ack = await session.rt.request('room:join', {'ticket': e['ticket']});
-    if (ack['ok'] != true) throw Exception(ack['error'] ?? 'Room join nahi ho saka');
+    if (ack['ok'] != true) throw Exception(ack['error'] ?? 'Could not join the room');
     online = asInt(ack['online']);
     _setSeats(ack['seats']);
   }
@@ -152,7 +152,7 @@ class RoomController extends ChangeNotifier {
       }),
       rt.on('room:enter', (d) {
         final u = AppUser.fromJson(Map<String, dynamic>.from((d as Map)['user'] as Map));
-        _add(RoomLine('enter', 'room mein aa gaye', user: u));
+        _add(RoomLine('enter', 'joined the room', user: u));
         if (u.svipLevel > 0 || u.queen || u.ride != null) fx.add(RoomFx.entry(u));
         notifyListeners();
       }),
@@ -184,7 +184,7 @@ class RoomController extends ChangeNotifier {
         pk = Map<String, dynamic>.from(d as Map);
         pkResult = pk;
         final w = pk!['winner'];
-        _add(RoomLine('system', w == 'draw' ? 'PK barabar raha!' : 'PK khatam: ${w == 'red' ? 'Laal' : 'Neela'} team jeet gayi!'));
+        _add(RoomLine('system', w == 'draw' ? 'PK ended in a draw!' : 'PK over: ${w == 'red' ? 'Red' : 'Blue'} team wins!'));
         _pkResultTimer?.cancel();
         _pkResultTimer = Timer(const Duration(seconds: 8), () {
           pkResult = null;
@@ -194,7 +194,7 @@ class RoomController extends ChangeNotifier {
       }),
       rt.on('dice', (d) {
         final m = Map<String, dynamic>.from(d as Map);
-        _add(RoomLine('dice', 'ne dice phenka: ${m['value']}', user: AppUser.fromJson(Map<String, dynamic>.from(m['user'] as Map))));
+        _add(RoomLine('dice', 'rolled the dice: ${m['value']}', user: AppUser.fromJson(Map<String, dynamic>.from(m['user'] as Map))));
         notifyListeners();
       }),
       rt.on('gift', (d) {
@@ -202,14 +202,14 @@ class RoomController extends ChangeNotifier {
         final from = AppUser.fromJson(Map<String, dynamic>.from(m['from'] as Map));
         final to = AppUser.fromJson(Map<String, dynamic>.from(m['to'] as Map));
         final gift = Map<String, dynamic>.from(m['gift'] as Map);
-        _add(RoomLine('gift', 'ne ${to.name} ko ${gift['name']} x${m['qty']} bheja', user: from));
+        _add(RoomLine('gift', 'sent ${gift['name']} x${m['qty']} to ${to.name}', user: from));
         fx.add(RoomFx.gift(from: from, to: to, giftId: gift['id'] as String, giftName: gift['name'] as String, price: asInt(gift['price']), qty: asInt(m['qty'])));
         notifyListeners();
       }),
       rt.on('lucky:victory', (d) {
         final m = Map<String, dynamic>.from(d as Map);
         final u = AppUser.fromJson(Map<String, dynamic>.from(m['user'] as Map));
-        _flash(victory: '${u.name} ne ${m['win']} coins jeetay');
+        _flash(victory: '${u.name} won ${m['win']} coins');
         notifyListeners();
       }),
       rt.on('room:update', (d) {
@@ -217,7 +217,7 @@ class RoomController extends ChangeNotifier {
         notifyListeners();
       }),
       rt.on('room:kicked', (d) {
-        error = (d as Map)['reason'] as String? ?? 'Room se nikal diya gaya';
+        error = (d as Map)['reason'] as String? ?? 'You were removed from the room';
         close();
       }),
       rt.onReconnect(() async {
@@ -247,7 +247,7 @@ class RoomController extends ChangeNotifier {
     final t = await session.api.get('/rooms/$rid/rtc-token');
     final appId = (t['appId'] ?? '') as String;
     if (appId.isEmpty) {
-      _add(RoomLine('system', 'Voice band hai: server par AGORA_APP_ID set nahi'));
+      _add(RoomLine('system', 'Voice is off: AGORA_APP_ID is not set on the server'));
       return;
     }
     final engine = createAgoraRtcEngine();
@@ -294,7 +294,7 @@ class RoomController extends ChangeNotifier {
     if (shouldSpeak && !_broadcaster) {
       final perm = await Permission.microphone.request();
       if (!perm.isGranted) {
-        error = 'Mic ki ijazat chahiye';
+        error = 'Microphone permission is needed';
         notifyListeners();
         return;
       }
@@ -333,7 +333,7 @@ class RoomController extends ChangeNotifier {
 
   Future<String?> sendChat(String text) async {
     final res = await session.rt.request('room:chat', {'roomId': roomId, 'text': text});
-    return res['ok'] == true ? null : (res['error'] as String? ?? 'Message nahi gaya');
+    return res['ok'] == true ? null : (res['error'] as String? ?? 'Message not sent');
   }
 
   Future<String?> startPk(int minutes) async {
@@ -359,12 +359,12 @@ class RoomController extends ChangeNotifier {
 
   Future<String?> sendSticker(String pack, int index) async {
     final res = await session.rt.request('room:sticker', {'roomId': roomId, 'pack': pack, 'index': index});
-    return res['ok'] == true ? null : (res['error'] as String? ?? 'Sticker nahi gaya');
+    return res['ok'] == true ? null : (res['error'] as String? ?? 'Sticker not sent');
   }
 
   Future<String?> rollDice() async {
     final res = await session.rt.request('room:dice', {'roomId': roomId});
-    return res['ok'] == true ? null : (res['error'] as String? ?? 'Dice band hai');
+    return res['ok'] == true ? null : (res['error'] as String? ?? 'Dice is turned off');
   }
 
   Future<void> close() async {

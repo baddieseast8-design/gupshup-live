@@ -62,7 +62,7 @@ class _GiftSheetState extends State<_GiftSheet> {
 
   Future<void> _send() async {
     if (_to.isEmpty) {
-      toast(context, 'Kisi ko chunein');
+      toast(context, 'Pick someone');
       return;
     }
     final s = context.read<Session>();
@@ -89,11 +89,11 @@ class _GiftSheetState extends State<_GiftSheet> {
           SizedBox(
             height: 64,
             child: Row(children: [
-              const Text('Bhejein:', style: TextStyle(color: AppColors.muted)),
+              const Text('Send to:', style: TextStyle(color: AppColors.muted)),
               const SizedBox(width: 8),
               Expanded(
                 child: targets.isEmpty
-                    ? const Text('Seat par koi nahi', style: TextStyle(color: AppColors.muted))
+                    ? const Text('Nobody is on a seat', style: TextStyle(color: AppColors.muted))
                     : ListView(scrollDirection: Axis.horizontal, children: [
                         for (final u in targets)
                           Padding(
@@ -112,7 +112,7 @@ class _GiftSheetState extends State<_GiftSheet> {
           ),
           const SizedBox(height: 4),
           Row(children: [
-            for (final t in const [('hot', 'Hot'), ('love', 'Pyar'), ('royal', 'Shahi'), ('lucky', 'Lucky')])
+            for (final t in const [('hot', 'Hot'), ('love', 'Love'), ('royal', 'Royal'), ('lucky', 'Lucky')])
               if (_gifts.any((g) => g.tab == t.$1))
                 Padding(
                   padding: const EdgeInsets.only(right: 14),

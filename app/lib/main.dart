@@ -25,7 +25,7 @@ class GupshupApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Gupshup Live',
+      title: 'Pizzu Voice Chat',
       debugShowCheckedModeBanner: false,
       scaffoldMessengerKey: Billing.instance.messenger,
       theme: buildTheme(),

@@ -4,7 +4,7 @@ import rateLimit from 'express-rate-limit';
 import { env } from '../config.js';
 import { wrap, HttpError, signToken, uniqueNumber, privateUser, changeBalance } from '../util.js';
 
-const phoneSchema = z.string().regex(/^\+?[0-9]{10,15}$/, 'Phone number ghalat hai');
+const phoneSchema = z.string().regex(/^\+?[0-9]{10,15}$/, 'Invalid phone number');
 
 async function createUser(db, fields) {
   return db.transaction(async (trx) => {
@@ -29,7 +29,7 @@ export default function authRoutes(db, { sendSms }) {
       .insert({ phone, code, expires_at: Date.now() + 5 * 60_000, tries: 0 })
       .onConflict('phone')
       .merge();
-    if (env.smsProvider) await sendSms(phone, `Gupshup Live code: ${code}`);
+    if (env.smsProvider) await sendSms(phone, `Pizzu Voice Chat code: ${code}`);
     res.json({ ok: true, devMode: !env.smsProvider });
   }));
 
@@ -37,17 +37,17 @@ export default function authRoutes(db, { sendSms }) {
     const phone = phoneSchema.parse(req.body.phone);
     const code = z.string().length(6).parse(String(req.body.code || ''));
     const row = await db('otp_codes').where({ phone }).first();
-    if (!row || Number(row.expires_at) < Date.now()) throw new HttpError(400, 'Code expire ho gaya, dobara mangwayein');
-    if (row.tries >= 5) throw new HttpError(429, 'Bohat ghalat koshishein, dobara code mangwayein');
+    if (!row || Number(row.expires_at) < Date.now()) throw new HttpError(400, 'Code expired, request a new one');
+    if (row.tries >= 5) throw new HttpError(429, 'Too many wrong tries, request a new code');
     if (row.code !== code) {
       await db('otp_codes').where({ phone }).increment('tries', 1);
-      throw new HttpError(400, 'Code ghalat hai');
+      throw new HttpError(400, 'Wrong code');
     }
     await db('otp_codes').where({ phone }).del();
     let user = await db('users').where({ phone }).first();
     const isNew = !user;
     if (!user) user = await createUser(db, { phone, name: req.body.name });
-    if (user.banned) throw new HttpError(403, 'Account band hai');
+    if (user.banned) throw new HttpError(403, 'This account is banned');
     res.json({ token: signToken(user), user: privateUser(user), isNew });
   }));
 
@@ -57,7 +57,7 @@ export default function authRoutes(db, { sendSms }) {
     let user = await db('users').where({ device_id: deviceId }).first();
     const isNew = !user;
     if (!user) user = await createUser(db, { device_id: deviceId, name: req.body.name });
-    if (user.banned) throw new HttpError(403, 'Account band hai');
+    if (user.banned) throw new HttpError(403, 'This account is banned');
     res.json({ token: signToken(user), user: privateUser(user), isNew });
   }));
 

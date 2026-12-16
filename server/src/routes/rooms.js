@@ -35,7 +35,7 @@ export default function roomRoutes(db, rt) {
 
   async function getRoom(rid) {
     const room = await db('rooms').where({ rid: Number(rid) }).first();
-    if (!room) throw new HttpError(404, 'Room nahi mila');
+    if (!room) throw new HttpError(404, 'Room not found');
     return room;
   }
   async function isAdmin(room, userId) {
@@ -43,7 +43,7 @@ export default function roomRoutes(db, rt) {
     return !!(await db('room_admins').where({ room_id: room.id, user_id: userId }).first());
   }
   async function requireAdmin(room, userId) {
-    if (!(await isAdmin(room, userId))) throw new HttpError(403, 'Sirf owner ya admin');
+    if (!(await isAdmin(room, userId))) throw new HttpError(403, 'Only the owner or an admin');
   }
 
   async function roomCard(room) {
@@ -86,7 +86,7 @@ export default function roomRoutes(db, rt) {
       country: z.string().length(2).toUpperCase().optional(),
     }).parse(req.body);
     const exists = await db('rooms').where({ owner_id: req.user.id }).first();
-    if (exists) throw new HttpError(409, 'Aap ka room pehle se hai');
+    if (exists) throw new HttpError(409, 'You already have a room');
     const rid = await uniqueNumber(db, 'rooms', 'rid', 6);
     const [row] = await db('rooms').insert({
       rid, owner_id: req.user.id, title: body.title,
@@ -152,10 +152,10 @@ export default function roomRoutes(db, rt) {
   r.post('/:rid/enter', wrap(async (req, res) => {
     const room = await getRoom(req.params.rid);
     const blocked = await db('room_blocks').where({ room_id: room.id, user_id: req.user.id }).first();
-    if (blocked) throw new HttpError(403, 'Aap is room se block hain');
+    if (blocked) throw new HttpError(403, 'You are blocked from this room');
     if (room.password_hash && !(await isAdmin(room, req.user.id))) {
       const ok = req.body.password && (await bcrypt.compare(String(req.body.password), room.password_hash));
-      if (!ok) throw new HttpError(403, 'Room ka password ghalat hai');
+      if (!ok) throw new HttpError(403, 'Wrong room password');
     }
     await db('room_visits').insert({ room_id: room.id, user_id: req.user.id, day: today() }).onConflict(['room_id', 'user_id', 'day']).ignore();
     const ticket = jwt.sign({ uid: req.user.id, roomId: room.id }, env.jwtSecret, { expiresIn: '2m' });
@@ -164,7 +164,7 @@ export default function roomRoutes(db, rt) {
 
   r.get('/:rid/rtc-token', wrap(async (req, res) => {
     const room = await getRoom(req.params.rid);
-    if (!rt.isInRoom(req.user.id, room.id)) throw new HttpError(403, 'Pehle room join karein');
+    if (!rt.isInRoom(req.user.id, room.id)) throw new HttpError(403, 'Join the room first');
     const channel = `room_${room.rid}`;
     if (!env.agoraAppId) return res.json({ appId: '', token: null, channel, uid: req.user.id });
     const expire = Math.floor(Date.now() / 1000) + 3600 * 4;
@@ -188,7 +188,7 @@ export default function roomRoutes(db, rt) {
   // ---- admins & blocks
   async function userBySid(sid) {
     const u = await db('users').where({ sid: Number(sid) }).first();
-    if (!u) throw new HttpError(404, 'User nahi mila');
+    if (!u) throw new HttpError(404, 'User not found');
     return u;
   }
   r.get('/:rid/admins', wrap(async (req, res) => {
@@ -198,16 +198,16 @@ export default function roomRoutes(db, rt) {
   }));
   r.post('/:rid/admins', wrap(async (req, res) => {
     const room = await getRoom(req.params.rid);
-    if (room.owner_id !== req.user.id) throw new HttpError(403, 'Sirf owner admin bana sakta hai');
+    if (room.owner_id !== req.user.id) throw new HttpError(403, 'Only the owner can add admins');
     const u = await userBySid(req.body.sid);
     const n = await db('room_admins').where({ room_id: room.id }).count({ c: '*' }).first();
-    if (Number(n.c) >= MAX_ADMINS) throw new HttpError(400, `Zyada se zyada ${MAX_ADMINS} admins`);
+    if (Number(n.c) >= MAX_ADMINS) throw new HttpError(400, `At most ${MAX_ADMINS} admins`);
     await db('room_admins').insert({ room_id: room.id, user_id: u.id }).onConflict(['room_id', 'user_id']).ignore();
     res.json({ ok: true });
   }));
   r.delete('/:rid/admins/:sid', wrap(async (req, res) => {
     const room = await getRoom(req.params.rid);
-    if (room.owner_id !== req.user.id) throw new HttpError(403, 'Sirf owner');
+    if (room.owner_id !== req.user.id) throw new HttpError(403, 'Only the owner');
     const u = await userBySid(req.params.sid);
     await db('room_admins').where({ room_id: room.id, user_id: u.id }).del();
     res.json({ ok: true });
@@ -222,10 +222,10 @@ export default function roomRoutes(db, rt) {
     const room = await getRoom(req.params.rid);
     await requireAdmin(room, req.user.id);
     const u = await userBySid(req.body.sid);
-    if (u.id === room.owner_id) throw new HttpError(400, 'Owner ko block nahi kar sakte');
+    if (u.id === room.owner_id) throw new HttpError(400, 'The owner cannot be blocked');
     await db('room_blocks').insert({ room_id: room.id, user_id: u.id }).onConflict(['room_id', 'user_id']).ignore();
     await db('room_seats').where({ room_id: room.id, user_id: u.id }).update({ user_id: null, muted: false });
-    rt.kick(u.id, room.id, 'Aap ko room se block kar diya gaya');
+    rt.kick(u.id, room.id, 'You are blocked from this room');
     await broadcastSeats(room);
     res.json({ ok: true });
   }));
@@ -241,7 +241,7 @@ export default function roomRoutes(db, rt) {
   r.post('/:rid/seats/:no/:action', wrap(async (req, res) => {
     const room = await getRoom(req.params.rid);
     const no = Number(req.params.no);
-    if (!(no >= 1 && no <= SEAT_COUNT)) throw new HttpError(400, 'Seat number ghalat');
+    if (!(no >= 1 && no <= SEAT_COUNT)) throw new HttpError(400, 'Invalid seat number');
     const action = req.params.action;
     await ensureSeats(db, room.id);
     const seat = await db('room_seats').where({ room_id: room.id, seat_no: no }).first();
@@ -249,13 +249,13 @@ export default function roomRoutes(db, rt) {
     const me = req.user.id;
 
     if (action === 'take') {
-      if (!rt.isInRoom(me, room.id)) throw new HttpError(403, 'Pehle room join karein');
-      if (seat.locked && !admin) throw new HttpError(403, 'Seat locked hai');
-      if (seat.user_id && seat.user_id !== me) throw new HttpError(409, 'Seat par koi baitha hai');
+      if (!rt.isInRoom(me, room.id)) throw new HttpError(403, 'Join the room first');
+      if (seat.locked && !admin) throw new HttpError(403, 'This seat is locked');
+      if (seat.user_id && seat.user_id !== me) throw new HttpError(409, 'Someone is already on this seat');
       await db.transaction(async (trx) => {
         await trx('room_seats').where({ room_id: room.id, user_id: me }).update({ user_id: null, muted: false });
         const n = await trx('room_seats').where({ room_id: room.id, seat_no: no }).whereNull('user_id').update({ user_id: me, muted: false });
-        if (!n) throw new HttpError(409, 'Seat abhi kisi ne le li');
+        if (!n) throw new HttpError(409, 'Someone just took this seat');
       });
       await rt.micStart(me, room.id);
     } else if (action === 'leave') {
@@ -263,13 +263,13 @@ export default function roomRoutes(db, rt) {
       await rt.micStop(me);
     } else if (['lock', 'unlock', 'kick', 'mute', 'unmute', 'invite'].includes(action)) {
       const selfMute = (action === 'mute' || action === 'unmute') && seat.user_id === me;
-      if (!admin && !selfMute) throw new HttpError(403, 'Sirf owner ya admin');
+      if (!admin && !selfMute) throw new HttpError(403, 'Only the owner or an admin');
       if (action === 'lock') await db('room_seats').where({ room_id: room.id, seat_no: no }).update({ locked: true, user_id: null, muted: false });
       if (action === 'unlock') await db('room_seats').where({ room_id: room.id, seat_no: no }).update({ locked: false });
       if (action === 'kick' && seat.user_id) {
         // SVIP5+ privilege: only the room owner can take them off a seat
         const target = await db('users').where({ id: seat.user_id }).first();
-        if (room.owner_id !== me && target && isActive(target.svip_until) && target.svip_level >= 5) throw new HttpError(403, 'SVIP5+ ko sirf room owner hata sakta hai');
+        if (room.owner_id !== me && target && isActive(target.svip_until) && target.svip_level >= 5) throw new HttpError(403, 'Only the room owner can remove SVIP5+ users');
         await db('room_seats').where({ room_id: room.id, seat_no: no }).update({ user_id: null, muted: false });
         await rt.micStop(seat.user_id);
       }
@@ -280,7 +280,7 @@ export default function roomRoutes(db, rt) {
         rt.emitUser(u.id, 'seat:invite', { rid: Number(room.rid), seat: no, from: publicUser(req.user) });
       }
     } else {
-      throw new HttpError(400, 'Action ghalat');
+      throw new HttpError(400, 'Invalid action');
     }
     await broadcastSeats(room);
     res.json({ seats: await loadSeats(db, room.id) });

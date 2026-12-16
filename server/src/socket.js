@@ -94,7 +94,7 @@ export function createRealtime(httpServer, db) {
         }
         ack({ ok: true, roomId, online: rt.online(roomId), seats: await loadSeats(db, roomId) });
       } catch (e) {
-        ack({ ok: false, error: 'Room join nahi ho saka' });
+        ack({ ok: false, error: 'Could not join the room' });
       }
     });
 
@@ -105,10 +105,10 @@ export function createRealtime(httpServer, db) {
 
     socket.on('room:chat', async ({ roomId, text } = {}, ack = () => {}) => {
       roomId = Number(roomId);
-      if (!socket.data.rooms.has(roomId)) return ack({ ok: false, error: 'Room mein nahi' });
+      if (!socket.data.rooms.has(roomId)) return ack({ ok: false, error: 'You are not in the room' });
       const msg = String(text || '').trim().slice(0, 300);
       if (!msg) return ack({ ok: false });
-      if (Date.now() - socket.data.lastChat < 800) return ack({ ok: false, error: 'Thora ahista' });
+      if (Date.now() - socket.data.lastChat < 800) return ack({ ok: false, error: 'Slow down a little' });
       socket.data.lastChat = Date.now();
       const user = await db('users').where({ id: uid }).first();
       rt.emitRoom(roomId, 'chat', { user: publicUser(user), text: msg, at: Date.now() });
@@ -119,7 +119,7 @@ export function createRealtime(httpServer, db) {
       roomId = Number(roomId);
       if (!socket.data.rooms.has(roomId)) return ack({ ok: false });
       const room = await db('rooms').where({ id: roomId }).first();
-      if (!room || !room.dice_on) return ack({ ok: false, error: 'Dice band hai' });
+      if (!room || !room.dice_on) return ack({ ok: false, error: 'Dice is turned off' });
       const user = await db('users').where({ id: uid }).first();
       rt.emitRoom(roomId, 'dice', { user: publicUser(user), value: 1 + Math.floor(Math.random() * 6) });
       ack({ ok: true });
@@ -129,7 +129,7 @@ export function createRealtime(httpServer, db) {
       roomId = Number(roomId);
       if (!socket.data.rooms.has(roomId)) return ack({ ok: false });
       const room = await db('rooms').where({ id: roomId }).first();
-      if (!room || !room.emojis_on) return ack({ ok: false, error: 'Emojis band hain' });
+      if (!room || !room.emojis_on) return ack({ ok: false, error: 'Emojis are turned off' });
       rt.emitRoom(roomId, 'emoji', { userId: uid, emoji: String(emoji || '').slice(0, 16) });
       ack({ ok: true });
     });
@@ -137,10 +137,10 @@ export function createRealtime(httpServer, db) {
     socket.on('room:sticker', async ({ roomId, pack, index } = {}, ack = () => {}) => {
       roomId = Number(roomId);
       if (!socket.data.rooms.has(roomId)) return ack({ ok: false });
-      if (Date.now() - (socket.data.lastSticker || 0) < 1500) return ack({ ok: false, error: 'Thora ahista' });
+      if (Date.now() - (socket.data.lastSticker || 0) < 1500) return ack({ ok: false, error: 'Slow down a little' });
       const user = await db('users').where({ id: uid }).first();
       const st = stickerFor(user, String(pack || ''), index);
-      if (!st) return ack({ ok: false, error: 'Ye sticker aap ke SVIP level par nahi' });
+      if (!st) return ack({ ok: false, error: 'This sticker is not available at your SVIP level' });
       socket.data.lastSticker = Date.now();
       rt.emitRoom(roomId, 'sticker', { user: publicUser(user), ...st });
       ack({ ok: true });

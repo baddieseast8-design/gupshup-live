@@ -35,7 +35,7 @@ export function messageRoutes(db, rt) {
 
   async function peerBySid(sid) {
     const u = await db('users').where({ sid: Number(sid) }).first();
-    if (!u) throw new HttpError(404, 'User nahi mila');
+    if (!u) throw new HttpError(404, 'User not found');
     return u;
   }
 
@@ -52,7 +52,7 @@ export function messageRoutes(db, rt) {
 
   r.post('/:sid', wrap(async (req, res) => {
     const peer = await peerBySid(req.params.sid);
-    if (peer.id === req.user.id) throw new HttpError(400, 'Khud ko message nahi');
+    if (peer.id === req.user.id) throw new HttpError(400, 'You cannot message yourself');
     const body = z.object({ body: z.string().trim().min(1).max(2000) }).parse(req.body);
     const created_ms = Date.now();
     const [row] = await db('messages').insert({ from_id: req.user.id, to_id: peer.id, type: 'text', body: body.body, created_ms }).returning('id');

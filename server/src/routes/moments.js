@@ -14,9 +14,9 @@ export function momentImageRoute(db) {
   const r = Router();
   r.get('/:id/image', wrap(async (req, res) => {
     const m = await db('moments').where({ id: Number(req.params.id) }).first();
-    if (!m || !m.image) throw new HttpError(404, 'Tasveer nahi mili');
+    if (!m || !m.image) throw new HttpError(404, 'Picture not found');
     const match = /^data:(image\/[a-z+]+);base64,(.+)$/.exec(m.image);
-    if (!match) throw new HttpError(404, 'Tasveer nahi mili');
+    if (!match) throw new HttpError(404, 'Picture not found');
     res.set('Content-Type', match[1]);
     res.set('Cache-Control', 'public, max-age=604800, immutable');
     res.send(Buffer.from(match[2], 'base64'));
@@ -64,17 +64,17 @@ export default function momentRoutes(db, rt) {
 
   r.post('/', wrap(async (req, res) => {
     const body = postBody.parse(req.body);
-    if (!body.text && !body.image) throw new HttpError(400, 'Kuch likhein ya tasveer lagayein');
+    if (!body.text && !body.image) throw new HttpError(400, 'Write something or add a picture');
     const recent = await db('moments').where({ user_id: req.user.id }).where('created_ms', '>', Date.now() - 30_000).first();
-    if (recent) throw new HttpError(429, 'Thora ruk kar post karein');
+    if (recent) throw new HttpError(429, 'Please wait a little before posting again');
     const [row] = await db('moments').insert({ user_id: req.user.id, text: body.text, image: body.image || null, created_ms: Date.now() }).returning('id');
     res.json({ ok: true, id: typeof row === 'object' ? row.id : row });
   }));
 
   r.delete('/:id', wrap(async (req, res) => {
     const m = await db('moments').where({ id: Number(req.params.id) }).first();
-    if (!m) throw new HttpError(404, 'Moment nahi mila');
-    if (m.user_id !== req.user.id && !['owner', 'official'].includes(req.user.role)) throw new HttpError(403, 'Sirf apna moment mita sakte hain');
+    if (!m) throw new HttpError(404, 'Moment not found');
+    if (m.user_id !== req.user.id && !['owner', 'official'].includes(req.user.role)) throw new HttpError(403, 'You can only delete your own moment');
     await db.transaction(async (trx) => {
       await trx('moment_likes').where({ moment_id: m.id }).del();
       await trx('moment_comments').where({ moment_id: m.id }).del();
@@ -85,7 +85,7 @@ export default function momentRoutes(db, rt) {
 
   r.post('/:id/like', wrap(async (req, res) => {
     const m = await db('moments').where({ id: Number(req.params.id) }).first();
-    if (!m) throw new HttpError(404, 'Moment nahi mila');
+    if (!m) throw new HttpError(404, 'Moment not found');
     const out = await db.transaction(async (trx) => {
       const had = await trx('moment_likes').where({ moment_id: m.id, user_id: req.user.id }).first();
       if (had) {
@@ -111,7 +111,7 @@ export default function momentRoutes(db, rt) {
   r.post('/:id/comments', wrap(async (req, res) => {
     const body = z.object({ text: z.string().trim().min(1).max(300) }).parse(req.body);
     const m = await db('moments').where({ id: Number(req.params.id) }).first();
-    if (!m) throw new HttpError(404, 'Moment nahi mila');
+    if (!m) throw new HttpError(404, 'Moment not found');
     await db.transaction(async (trx) => {
       await trx('moment_comments').insert({ moment_id: m.id, user_id: req.user.id, text: body.text, created_ms: Date.now() });
       await trx('moments').where({ id: m.id }).increment('comments', 1);

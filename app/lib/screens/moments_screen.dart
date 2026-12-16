@@ -13,8 +13,8 @@ String _ago(int ms) {
   final d = DateTime.now().difference(DateTime.fromMillisecondsSinceEpoch(ms));
   if (d.inMinutes < 1) return 'abhi';
   if (d.inHours < 1) return '${d.inMinutes} min';
-  if (d.inDays < 1) return '${d.inHours} ghante';
-  if (d.inDays < 7) return '${d.inDays} din';
+  if (d.inDays < 1) return '${d.inHours} h';
+  if (d.inDays < 7) return '${d.inDays} d';
   final t = DateTime.fromMillisecondsSinceEpoch(ms);
   return '${t.day}/${t.month}/${t.year}';
 }
@@ -92,7 +92,7 @@ class _MomentsScreenState extends State<MomentsScreen> {
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
                   child: Row(children: [
-                    for (final t in const [('all', 'Sab'), ('following', 'Following')])
+                    for (final t in const [('all', 'All'), ('following', 'Following')])
                       Padding(
                         padding: const EdgeInsets.only(right: 8),
                         child: ChoiceChip(
@@ -129,7 +129,7 @@ class _MomentsScreenState extends State<MomentsScreen> {
                 const SizedBox(height: 140),
                 const Icon(Icons.photo_camera_outlined, size: 54, color: AppColors.muted),
                 const SizedBox(height: 10),
-                Center(child: Text(tab == 'following' ? 'Jin ko follow karte hain un ke moments yahan aayenge' : 'Abhi koi moment nahi. Pehla aap post karein!', style: const TextStyle(color: AppColors.muted))),
+                Center(child: Text(tab == 'following' ? 'Moments from people you follow show up here' : 'No moments yet. Be the first to post!', style: const TextStyle(color: AppColors.muted))),
               ])
             : ListView.builder(
                 controller: _scroll,
@@ -231,7 +231,7 @@ class _MomentCardState extends State<_MomentCard> {
                     if (context.mounted) toast(context, '$e');
                   }
                 },
-                itemBuilder: (_) => const [PopupMenuItem(value: 'del', child: Text('Mitayein'))],
+                itemBuilder: (_) => const [PopupMenuItem(value: 'del', child: Text('Delete'))],
               ),
           ]),
         ),
@@ -265,7 +265,7 @@ class _MomentCardState extends State<_MomentCard> {
           padding: const EdgeInsets.fromLTRB(4, 4, 8, 4),
           child: Row(children: [
             IconButton(
-              tooltip: liked ? 'Like hatayein' : 'Like',
+              tooltip: liked ? 'Unlike' : 'Like',
               onPressed: _like,
               icon: AnimatedSwitcher(
                 duration: const Duration(milliseconds: 250),
@@ -377,7 +377,7 @@ class _CommentsState extends State<_Comments> {
               child: l == null
                   ? const Center(child: CircularProgressIndicator())
                   : l.isEmpty
-                      ? const Center(child: Text('Pehla comment aap karein', style: TextStyle(color: AppColors.muted)))
+                      ? const Center(child: Text('Be the first to comment', style: TextStyle(color: AppColors.muted)))
                       : ListView.builder(
                           itemCount: l.length,
                           itemBuilder: (_, i) {
@@ -397,7 +397,7 @@ class _CommentsState extends State<_Comments> {
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(12, 4, 8, 8),
                 child: Row(children: [
-                  Expanded(child: TextField(controller: _ctrl, maxLength: 300, decoration: const InputDecoration(hintText: 'Comment likhein', counterText: ''), onSubmitted: (_) => _send())),
+                  Expanded(child: TextField(controller: _ctrl, maxLength: 300, decoration: const InputDecoration(hintText: 'Write a comment', counterText: ''), onSubmitted: (_) => _send())),
                   IconButton(onPressed: _send, icon: const Icon(Icons.send, color: AppColors.zari)),
                 ]),
               ),
@@ -424,7 +424,7 @@ class _ComposerState extends State<_Composer> {
       final f = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1280, maxHeight: 1280, imageQuality: 70);
       if (f != null && mounted) setState(() => image = f);
     } catch (e) {
-      if (mounted) toast(context, 'Tasveer nahi khul saki');
+      if (mounted) toast(context, 'Could not open the picture');
     }
   }
 
@@ -436,7 +436,7 @@ class _ComposerState extends State<_Composer> {
       String? dataUrl;
       if (image != null) {
         final bytes = await image!.readAsBytes();
-        if (bytes.length > 500 * 1024) throw 'Tasveer bahut bari hai, chhoti chunein';
+        if (bytes.length > 500 * 1024) throw 'The picture is too large, pick a smaller one';
         dataUrl = 'data:image/jpeg;base64,${base64Encode(bytes)}';
       }
       if (!mounted) return;
@@ -455,7 +455,7 @@ class _ComposerState extends State<_Composer> {
     final me = context.watch<Session>().me;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Naya moment'),
+        title: const Text('New moment'),
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: 10),
@@ -476,7 +476,7 @@ class _ComposerState extends State<_Composer> {
           minLines: 3,
           maxLength: 500,
           autofocus: true,
-          decoration: const InputDecoration(hintText: 'Kya chal raha hai?'),
+          decoration: const InputDecoration(hintText: 'What is on your mind?'),
         ),
         const SizedBox(height: 12),
         if (image != null)
@@ -495,7 +495,7 @@ class _ComposerState extends State<_Composer> {
             ),
           ])
         else
-          OutlinedButton.icon(onPressed: _pick, icon: const Icon(Icons.add_photo_alternate), label: const Text('Tasveer lagayein')),
+          OutlinedButton.icon(onPressed: _pick, icon: const Icon(Icons.add_photo_alternate), label: const Text('Add picture')),
       ]),
     );
   }

@@ -35,22 +35,22 @@ export default function offerRoutes(db) {
   }));
 
   r.get('/all', wrap(async (req, res) => {
-    if (!canEdit(req.user)) throw new HttpError(403, 'Sirf owner/official');
+    if (!canEdit(req.user)) throw new HttpError(403, 'Only owner/official');
     res.json({ offers: await db('offers').orderBy('sort') });
   }));
   r.post('/', wrap(async (req, res) => {
-    if (!canEdit(req.user)) throw new HttpError(403, 'Sirf owner/official');
+    if (!canEdit(req.user)) throw new HttpError(403, 'Only owner/official');
     const [id] = await db('offers').insert(offerBody.parse(req.body)).returning('id');
     res.json({ ok: true, id: typeof id === 'object' ? id.id : id });
   }));
   r.patch('/:id', wrap(async (req, res) => {
-    if (!canEdit(req.user)) throw new HttpError(403, 'Sirf owner/official');
+    if (!canEdit(req.user)) throw new HttpError(403, 'Only owner/official');
     const n = await db('offers').where({ id: Number(req.params.id) }).update(offerBody.partial().parse(req.body));
-    if (!n) throw new HttpError(404, 'Offer nahi mila');
+    if (!n) throw new HttpError(404, 'Offer not found');
     res.json({ ok: true });
   }));
   r.delete('/:id', wrap(async (req, res) => {
-    if (!canEdit(req.user)) throw new HttpError(403, 'Sirf owner/official');
+    if (!canEdit(req.user)) throw new HttpError(403, 'Only owner/official');
     await db('offers').where({ id: Number(req.params.id) }).del();
     res.json({ ok: true });
   }));

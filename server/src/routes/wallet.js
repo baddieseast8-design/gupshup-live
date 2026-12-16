@@ -29,12 +29,12 @@ export function giftRoutes(db, rt) {
       rid: z.number().int().optional(),
     }).parse(req.body);
     const gift = GIFTS.find((g) => g.id === body.giftId);
-    if (!gift || (gift.type === 'lucky' && !env.luckyGiftsEnabled)) throw new HttpError(400, 'Gift nahi mila');
+    if (!gift || (gift.type === 'lucky' && !env.luckyGiftsEnabled)) throw new HttpError(400, 'Gift not found');
     const receivers = await db('users').whereIn('sid', body.toSids);
-    if (receivers.length !== new Set(body.toSids).size) throw new HttpError(404, 'Receiver nahi mila');
-    if (receivers.some((u) => u.id === req.user.id)) throw new HttpError(400, 'Khud ko gift nahi bhej sakte');
+    if (receivers.length !== new Set(body.toSids).size) throw new HttpError(404, 'Receiver not found');
+    if (receivers.some((u) => u.id === req.user.id)) throw new HttpError(400, 'You cannot send a gift to yourself');
     const room = body.rid ? await db('rooms').where({ rid: body.rid }).first() : null;
-    if (body.rid && !room) throw new HttpError(404, 'Room nahi mila');
+    if (body.rid && !room) throw new HttpError(404, 'Room not found');
 
     const per = gift.price * body.qty;
     const total = per * receivers.length;
@@ -96,25 +96,25 @@ export function walletRoutes(db) {
     }).parse(req.body);
     const pack = COIN_PACKS.find((p) => p.productId === body.productId);
     const bundle = BUNDLES.find((b) => b.productId === body.productId);
-    if (!pack && !bundle) throw new HttpError(400, 'Pack nahi mila');
+    if (!pack && !bundle) throw new HttpError(400, 'Pack not found');
     let orderId = body.orderId;
     if (body.platform === 'dev') {
-      if (!env.devRecharge) throw new HttpError(403, 'Dev recharge band hai');
+      if (!env.devRecharge) throw new HttpError(403, 'Dev recharge is off');
     } else if (body.platform === 'android') {
-      if (!body.purchaseToken) throw new HttpError(400, 'Purchase token nahi');
+      if (!body.purchaseToken) throw new HttpError(400, 'Missing purchase token');
       const v = await verifyPlayPurchase(body.productId, body.purchaseToken);
-      if (!v.ok && v.reason === 'not_configured' && !process.env.STORE_VERIFY_DISABLED) throw new HttpError(501, 'Play Store verification abhi set nahi');
-      if (!v.ok && v.reason !== 'not_configured') throw new HttpError(402, 'Purchase verify nahi hui');
+      if (!v.ok && v.reason === 'not_configured' && !process.env.STORE_VERIFY_DISABLED) throw new HttpError(501, 'Play Store verification is not set up yet');
+      if (!v.ok && v.reason !== 'not_configured') throw new HttpError(402, 'Purchase could not be verified');
       if (v.ok) orderId = v.orderId;
     } else if (!process.env.STORE_VERIFY_DISABLED) {
-      throw new HttpError(501, 'App Store verification abhi set nahi');
+      throw new HttpError(501, 'App Store verification is not set up yet');
     }
     const out = await db.transaction(async (trx) => {
       const dup = await trx('purchases').where({ order_id: orderId }).first();
-      if (dup) throw new HttpError(409, 'Ye order pehle hi use ho chuka');
+      if (dup) throw new HttpError(409, 'This order was already used');
       if (bundle?.oncePerUser) {
         const before = await trx('purchases').where({ user_id: req.user.id, product_id: bundle.productId }).first();
-        if (before) throw new HttpError(409, 'Ye bundle sirf ek dafa milta hai');
+        if (before) throw new HttpError(409, 'This bundle can be bought only once');
       }
       const coinsAdded = pack ? pack.coins : bundle.coins;
       await trx('purchases').insert({ order_id: orderId, user_id: req.user.id, platform: body.platform, product_id: body.productId, coins: coinsAdded, kind: bundle ? 'bundle' : 'coins', created_ms: Date.now() });
@@ -122,7 +122,7 @@ export function walletRoutes(db) {
       if (bundle) {
         for (const it of bundle.items) await grantItem(trx, req.user.id, it.kind, it.id, it.days);
         if (bundle.svip) await grantSvip(trx, req.user.id, bundle.svip.level, bundle.svip.days);
-        await trx('messages').insert({ from_id: req.user.id, to_id: req.user.id, type: 'system', body: `${bundle.title} mil gaya: ${coinsAdded} gold aur tohfe`, created_ms: Date.now() });
+        await trx('messages').insert({ from_id: req.user.id, to_id: req.user.id, type: 'system', body: `${bundle.title} received: ${coinsAdded} gold and rewards`, created_ms: Date.now() });
       }
       return bal;
     });
@@ -138,10 +138,10 @@ export function walletRoutes(db) {
 
   // Reseller transfers coins to a user.
   r.post('/transfer', wrap(async (req, res) => {
-    if (req.user.role !== 'superadmin') throw new HttpError(403, 'Resellers /reseller/sell istemal karein');
+    if (req.user.role !== 'superadmin') throw new HttpError(403, 'Resellers must use /reseller/sell');
     const body = z.object({ toSid: z.number().int(), amount: z.number().int().min(1) }).parse(req.body);
     const to = await db('users').where({ sid: body.toSid }).first();
-    if (!to) throw new HttpError(404, 'User nahi mila');
+    if (!to) throw new HttpError(404, 'User not found');
     const coins = await db.transaction(async (trx) => {
       const bal = await changeBalance(trx, req.user.id, 'coins', -body.amount, 'transfer', `to:${to.sid}`);
       await changeBalance(trx, to.id, 'coins', body.amount, 'transfer', `from:${req.user.sid}`);
@@ -182,14 +182,14 @@ export function svipRoutes(db, rt) {
     let target = req.user;
     if (body.toSid) {
       target = await db('users').where({ sid: body.toSid }).first();
-      if (!target) throw new HttpError(404, 'User nahi mila');
+      if (!target) throw new HttpError(404, 'User not found');
     }
     const coins = await db.transaction(async (trx) => {
       const bal = await changeBalance(trx, req.user.id, 'coins', -tier.price, 'svip', `svip${tier.level}:${target.sid}`);
       await trx('users').where({ id: req.user.id }).increment('wealth_exp', tier.price);
       await grantSvip(trx, target.id, tier.level, 30);
       if (target.id !== req.user.id) {
-        await trx('messages').insert({ from_id: req.user.id, to_id: target.id, type: 'system', body: `${req.user.name} ne aap ko SVIP${tier.level} (30 din) bheja`, created_ms: Date.now() });
+        await trx('messages').insert({ from_id: req.user.id, to_id: target.id, type: 'system', body: `${req.user.name} sent you SVIP${tier.level} (30 days)`, created_ms: Date.now() });
       }
       return bal;
     });
@@ -201,7 +201,7 @@ export function svipRoutes(db, rt) {
   r.post('/queen', wrap(async (req, res) => {
     const body = z.object({ toSid: z.number().int() }).parse(req.body);
     const target = await db('users').where({ sid: body.toSid }).first();
-    if (!target) throw new HttpError(404, 'User nahi mila');
+    if (!target) throw new HttpError(404, 'User not found');
     const coins = await db.transaction(async (trx) => {
       const bal = await changeBalance(trx, req.user.id, 'coins', -QUEEN_PRICE, 'svip', `queen:${target.sid}`);
       const base = isActive(target.queen_until) ? new Date(target.queen_until).getTime() : Date.now();

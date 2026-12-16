@@ -20,17 +20,17 @@ class AdminScreen extends StatelessWidget {
       body: ListView(padding: const EdgeInsets.all(16), children: [
         _GoldCard(children: [
           _row(context, Icons.bar_chart, '$title data', const _StatsScreen()),
-          _row(context, Icons.groups, 'Mere ${child}s', _MembersScreen(childLabel: child)),
+          _row(context, Icons.groups, 'My ${child}s', _MembersScreen(childLabel: child)),
           _row(context, Icons.card_giftcard, 'Send Welcome Gift', const WelcomeGiftScreen()),
-          if (role == 'superadmin') _row(context, Icons.paid, 'Coins reward dein', const _RewardScreen()),
+          if (role == 'superadmin') _row(context, Icons.paid, 'Send coin reward', const _RewardScreen()),
         ]),
         const SizedBox(height: 12),
         Text(
           role == 'superadmin'
-              ? 'Aap ki team: Manager → BD → Agency → Host. Sawal ya masle ke liye apne Official ko Messages mein likhein.'
+              ? 'Your team: Manager → BD → Agency → Host. For questions or problems, message your Official in Messages.'
               : role == 'manager'
-                  ? 'Manager BD banata hai. BD agencies, aur agencies hosts banati hain.'
-                  : 'Salary slips Kamai center mein milti hain.',
+                  ? 'Managers add BDs. BDs add agencies, and agencies add hosts.'
+                  : 'Salary slips are in the Earnings center.',
           style: const TextStyle(color: AppColors.muted, fontSize: 12),
         ),
       ]),
@@ -69,14 +69,14 @@ class _StatsScreenState extends State<_StatsScreen> {
   static const _labels = {
     'weeklyGold': 'Weekly gold',
     'weeklyDiamonds': 'Weekly diamonds',
-    'totalBDs': 'Kul BDs',
-    'totalAgencies': 'Kul agencies',
-    'totalHosts': 'Kul hosts',
-    'hostsMicOver0': 'Hosts jin ka mic time > 0 min',
-    'hostsWithDiamondGifts': 'Hosts jin ko diamond gifts mile',
-    'newHosts': 'Naye hosts jo agency mein aaye',
-    'newHostsMicOver1h': 'Naye hosts, mic time > 1 ghanta',
-    'newHostReward': 'Naye host reward (coins)',
+    'totalBDs': 'Total BDs',
+    'totalAgencies': 'Total agencies',
+    'totalHosts': 'Total hosts',
+    'hostsMicOver0': 'Hosts with mic time over 0 min',
+    'hostsWithDiamondGifts': 'Hosts who got diamond gifts',
+    'newHosts': 'New hosts who joined the agency',
+    'newHostsMicOver1h': 'New hosts with over 1 hour of mic time',
+    'newHostReward': 'New host reward (coins)',
   };
 
   @override
@@ -122,7 +122,7 @@ class _StatsScreenState extends State<_StatsScreen> {
           if (stats.containsKey('newHostReward'))
             const Padding(
               padding: EdgeInsets.only(top: 12),
-              child: Text('Har qualified naye host par 500 coins, haftay mein zyada se zyada 150,000.', style: TextStyle(color: Color(0xFFFFE58A), fontWeight: FontWeight.w700)),
+              child: Text('500 coins for each qualified new host, up to 150,000 a week.', style: TextStyle(color: Color(0xFFFFE58A), fontWeight: FontWeight.w700)),
             ),
         ],
       ]),
@@ -156,10 +156,10 @@ class _MembersScreenState extends State<_MembersScreen> {
     final api = context.read<Session>().api;
     return Scaffold(
       backgroundColor: AppColors.adminBg,
-      appBar: AppBar(title: Text('Mere ${widget.childLabel}s')),
+      appBar: AppBar(title: Text('My ${widget.childLabel}s')),
       floatingActionButton: FloatingActionButton.extended(
         icon: const Icon(Icons.person_add),
-        label: Text('${widget.childLabel} banayein'),
+        label: Text('Add ${widget.childLabel}'),
         onPressed: () async {
           final t = TextEditingController();
           final isSa = context.read<Session>().me?.role == 'superadmin';
@@ -168,7 +168,7 @@ class _MembersScreenState extends State<_MembersScreen> {
             context: context,
             builder: (c) => StatefulBuilder(
               builder: (c, setD) => AlertDialog(
-                title: const Text('User ki SID'),
+                title: const Text('User SID'),
                 content: Column(mainAxisSize: MainAxisSize.min, children: [
                   TextField(controller: t, keyboardType: TextInputType.number, decoration: const InputDecoration(hintText: 'SID')),
                   if (isSa) ...[
@@ -194,7 +194,7 @@ class _MembersScreenState extends State<_MembersScreen> {
         },
       ),
       body: _list.isEmpty
-          ? const Center(child: Text('Abhi koi nahi', style: TextStyle(color: AppColors.muted)))
+          ? const Center(child: Text('Nobody yet', style: TextStyle(color: AppColors.muted)))
           : ListView(children: [
               for (final u in _list)
                 ListTile(
@@ -202,7 +202,7 @@ class _MembersScreenState extends State<_MembersScreen> {
                   title: Text(u.name),
                   subtitle: Text('SID ${u.sid} · ${const {'manager': 'Manager', 'bd': 'BD', 'agency': 'Agency', 'host': 'Host'}[u.role] ?? u.role}'),
                   trailing: IconButton(
-                    tooltip: 'Hatayein',
+                    tooltip: 'Remove',
                     icon: const Icon(Icons.remove_circle_outline),
                     onPressed: () async {
                       await api.delete('/admin/members/${u.sid}');
@@ -238,12 +238,12 @@ class _RewardScreenState extends State<_RewardScreen> {
             onPressed: () async {
               try {
                 await context.read<Session>().api.post('/admin/reward', {'toSid': int.parse(_sid.text), 'coins': int.parse(_coins.text)});
-                if (context.mounted) toast(context, 'Reward bhej diya');
+                if (context.mounted) toast(context, 'Reward sent');
               } catch (e) {
                 if (context.mounted) toast(context, e.toString());
               }
             },
-            child: const Text('Bhejein'),
+            child: const Text('Send'),
           ),
         ]),
       );
@@ -289,18 +289,18 @@ class _WelcomeGiftScreenState extends State<WelcomeGiftScreen> {
       body: info == null
           ? const Center(child: CircularProgressIndicator())
           : ListView(padding: const EdgeInsets.all(16), children: [
-              const Text('Aap ki SID', style: TextStyle(color: AppColors.muted, fontWeight: FontWeight.w700)),
+              const Text('Your SID', style: TextStyle(color: AppColors.muted, fontWeight: FontWeight.w700)),
               _box('${info['sid']}'),
-              const Text('Is haftay ke baqi points', style: TextStyle(color: AppColors.muted, fontWeight: FontWeight.w700)),
+              const Text('Points left this week', style: TextStyle(color: AppColors.muted, fontWeight: FontWeight.w700)),
               _box(fmt(asInt(info['pointsLeft']))),
               const SizedBox(height: 8),
               _GoldCard(children: [
                 Padding(
                   padding: const EdgeInsets.all(14),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    TextField(controller: _to, keyboardType: TextInputType.number, decoration: const InputDecoration(hintText: 'User ki SID likhein')),
+                    TextField(controller: _to, keyboardType: TextInputType.number, decoration: const InputDecoration(hintText: 'Enter user SID')),
                     const SizedBox(height: 12),
-                    Wrap(spacing: 8, children: [for (final d in [7, 15, 30]) ChoiceChip(label: Text('$d din'), selected: _days == d, onSelected: (_) => setState(() => _days = d))]),
+                    Wrap(spacing: 8, children: [for (final d in [7, 15, 30]) ChoiceChip(label: Text('$d days'), selected: _days == d, onSelected: (_) => setState(() => _days = d))]),
                     const SizedBox(height: 8),
                     Wrap(spacing: 8, children: [
                       for (final k in const [('svip', 'SVIP'), ('car', 'Car'), ('frame', 'Avatar frame')])
@@ -312,7 +312,7 @@ class _WelcomeGiftScreenState extends State<WelcomeGiftScreen> {
                     ],
                     const SizedBox(height: 14),
                     Row(children: [
-                      const Expanded(child: Text('Points lagenge')),
+                      const Expanded(child: Text('Points needed')),
                       Text(fmt(_cost), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Color(0xFFFFD34D))),
                     ]),
                   ]),
@@ -325,13 +325,13 @@ class _WelcomeGiftScreenState extends State<WelcomeGiftScreen> {
                     : () async {
                         final sid = int.tryParse(_to.text.trim());
                         if (sid == null) {
-                          toast(context, 'SID likhein');
+                          toast(context, 'Enter SID');
                           return;
                         }
                         setState(() => _busy = true);
                         try {
                           await context.read<Session>().api.post('/admin/welcome-gift', {'toSid': sid, 'days': _days, 'kind': _kind, if (_kind == 'svip') 'level': _level});
-                          if (context.mounted) toast(context, 'Welcome gift bhej diya');
+                          if (context.mounted) toast(context, 'Welcome gift sent');
                           await _load();
                         } catch (e) {
                           if (context.mounted) toast(context, e.toString());

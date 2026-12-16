@@ -74,7 +74,7 @@ export async function createApp({ db = makeDb(), sendSms = defaultSendSms } = {}
   app.use((_req, _res, next) => next(new HttpError(404, 'Not found')));
   // eslint-disable-next-line no-unused-vars
   app.use((err, _req, res, _next) => {
-    if (err instanceof ZodError) return res.status(400).json({ error: err.issues[0]?.message || 'Ghalat data' });
+    if (err instanceof ZodError) return res.status(400).json({ error: err.issues[0]?.message || 'Invalid data' });
     const status = err.status || 500;
     if (status >= 500) console.error(err);
     res.status(status).json({ error: status >= 500 ? 'Server error' : err.message });

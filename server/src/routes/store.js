@@ -43,9 +43,9 @@ export default function storeRoutes(db, rt) {
 
   r.post('/buy', wrap(async (req, res) => {
     const body = z.object({ kind: z.enum(['frame', 'ride']), itemId: z.string(), days: z.number().int() }).parse(req.body);
-    if (!STORE_DAYS.includes(body.days)) throw new HttpError(400, 'Din ghalat hain');
+    if (!STORE_DAYS.includes(body.days)) throw new HttpError(400, 'Invalid number of days');
     const item = catalog[body.kind].find((x) => x.id === body.itemId);
-    if (!item) throw new HttpError(404, 'Item nahi mila');
+    if (!item) throw new HttpError(404, 'Item not found');
     const cost = priceFor(item, body.days, svipOf(req.user));
     const out = await db.transaction(async (trx) => {
       const coins = await changeBalance(trx, req.user.id, 'coins', -cost, 'store', `${body.kind}:${item.id}:${body.days}`);
@@ -70,7 +70,7 @@ export default function storeRoutes(db, rt) {
       col = body.kind === 'frame' ? { frame_id: null, frame_until: null } : { ride_id: null, ride_until: null };
     } else {
       const own = (await mine(req.user.id)).find((x) => x.kind === body.kind && x.itemId === body.itemId);
-      if (!own) throw new HttpError(400, 'Ye item aap ke paas nahi');
+      if (!own) throw new HttpError(400, 'You do not own this item');
       col = body.kind === 'frame' ? { frame_id: own.itemId, frame_until: own.untilMs } : { ride_id: own.itemId, ride_until: own.untilMs };
     }
     await db('users').where({ id: req.user.id }).update(col);

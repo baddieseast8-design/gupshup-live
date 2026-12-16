@@ -41,9 +41,9 @@ class _SvipScreenState extends State<SvipScreen> {
     final v = await showDialog<String>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('Kis ko bhejna hai? (SID)'),
+        title: const Text('Send to whom? (SID)'),
         content: TextField(controller: t, keyboardType: TextInputType.number),
-        actions: [FilledButton(onPressed: () => Navigator.pop(c, t.text.trim()), child: const Text('Bhejein'))],
+        actions: [FilledButton(onPressed: () => Navigator.pop(c, t.text.trim()), child: const Text('Send'))],
       ),
     );
     return v == null ? null : int.tryParse(v);
@@ -59,7 +59,7 @@ class _SvipScreenState extends State<SvipScreen> {
       s.setCoins(asInt(res['coins']));
       await s.refresh();
       await _load();
-      if (mounted) toast(context, 'Ho gaya!');
+      if (mounted) toast(context, 'Done!');
     } catch (e) {
       if (mounted) toast(context, e.toString());
     }
@@ -115,7 +115,7 @@ class _SvipScreenState extends State<SvipScreen> {
             ),
           ),
           const SizedBox(height: 10),
-          Center(child: Text(active ? 'Validity: ${(mine['until'] as String).substring(0, 10)} tak' : 'Abhi active nahi', style: const TextStyle(fontWeight: FontWeight.w700))),
+          Center(child: Text(active ? 'Valid until ${(mine['until'] as String).substring(0, 10)}' : 'Not active yet', style: const TextStyle(fontWeight: FontWeight.w700))),
           const SizedBox(height: 18),
           const Center(child: Text('SVIP Privileges', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800))),
           const SizedBox(height: 12),
@@ -126,7 +126,7 @@ class _SvipScreenState extends State<SvipScreen> {
           const SizedBox(height: 18),
           Center(
             child: Column(children: [
-              const Text('Is level ki muft sawari', style: TextStyle(fontWeight: FontWeight.w800)),
+              const Text('Free ride at this level', style: TextStyle(fontWeight: FontWeight.w800)),
               const SizedBox(height: 6),
               Bobbing(child: rideArt(svipRides[_tier], 84, glow: true)),
               Text(rideNames[svipRides[_tier]] ?? '', style: const TextStyle(color: Color(0xFFFFE58A), fontWeight: FontWeight.w700)),
@@ -147,7 +147,7 @@ class _SvipScreenState extends State<SvipScreen> {
           const Center(child: Text('Queen Privileges', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Color(0xFFFCD34D)))),
           const Padding(
             padding: EdgeInsets.all(16),
-            child: Text('Queen frame, wave, label, special naam, bubble aur profile 30 din ke liye. Bhejne wale (supporter) ko SVIP7 30 din milta hai.', textAlign: TextAlign.center, style: TextStyle(height: 1.5)),
+            child: Text('Queen frame, wave, label, special name, bubble and profile for 30 days. The sender (supporter) gets SVIP7 for 30 days.', textAlign: TextAlign.center, style: TextStyle(height: 1.5)),
           ),
         ],
         const SizedBox(height: 120),

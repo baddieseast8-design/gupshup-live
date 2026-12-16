@@ -15,7 +15,7 @@ class RoomSettingsScreen extends StatelessWidget {
     try {
       await context.read<Session>().api.patch('/rooms/${c.rid}', body);
       await c.refreshInfo();
-      if (context.mounted) toast(context, 'Save ho gaya');
+      if (context.mounted) toast(context, 'Saved');
     } catch (e) {
       if (context.mounted) toast(context, e.toString());
     }
@@ -55,7 +55,7 @@ class RoomSettingsScreen extends StatelessWidget {
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-          child: Text('Room ka background', style: display(16)),
+          child: Text('Room background', style: display(16)),
         ),
         SizedBox(
           height: 150,
@@ -122,8 +122,8 @@ class RoomSettingsScreen extends StatelessWidget {
           trailing: const Icon(Icons.chevron_right),
           onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const _MemberList(kind: 'blocks'))),
         ),
-        SwitchListTile(title: const Text('Chat mein emojis'), value: r['emojisOn'] == true, onChanged: (v) => _patch(context, {'emojisOn': v})),
-        SwitchListTile(title: const Text('Chat mein dice'), value: r['diceOn'] == true, onChanged: (v) => _patch(context, {'diceOn': v})),
+        SwitchListTile(title: const Text('Emojis in chat'), value: r['emojisOn'] == true, onChanged: (v) => _patch(context, {'emojisOn': v})),
+        SwitchListTile(title: const Text('Dice in chat'), value: r['diceOn'] == true, onChanged: (v) => _patch(context, {'diceOn': v})),
       ]),
     );
   }
@@ -168,7 +168,7 @@ class _MemberListState extends State<_MemberList> {
           final sid = await showDialog<String>(
             context: context,
             builder: (c) => AlertDialog(
-              title: const Text('User ki SID'),
+              title: const Text('User SID'),
               content: TextField(controller: t, keyboardType: TextInputType.number),
               actions: [FilledButton(onPressed: () => Navigator.pop(c, t.text.trim()), child: const Text('Add'))],
             ),
@@ -190,7 +190,7 @@ class _MemberListState extends State<_MemberList> {
             title: Text(u.name),
             subtitle: Text('SID ${u.sid}'),
             trailing: IconButton(
-              tooltip: 'Hatayein',
+              tooltip: 'Remove',
               icon: const Icon(Icons.remove_circle_outline),
               onPressed: () async {
                 await api.delete('$_base/${u.sid}');

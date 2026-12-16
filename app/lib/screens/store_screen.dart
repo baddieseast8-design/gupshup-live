@@ -52,14 +52,14 @@ class _StoreScreenState extends State<StoreScreen> {
       initialIndex: widget.initialTab,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('Dukaan'),
+          title: const Text('Store'),
           actions: [
             Padding(
               padding: const EdgeInsets.only(right: 14),
               child: Center(child: Row(children: [const CoinIcon(size: 22), const SizedBox(width: 4), Text(fmt(me.coins), style: display(16, color: AppColors.zari))])),
             ),
           ],
-          bottom: const TabBar(indicatorColor: AppColors.zari, labelColor: AppColors.zari, unselectedLabelColor: AppColors.muted, tabs: [Tab(text: 'Frames'), Tab(text: 'Entry sawari')]),
+          bottom: const TabBar(indicatorColor: AppColors.zari, labelColor: AppColors.zari, unselectedLabelColor: AppColors.muted, tabs: [Tab(text: 'Frames'), Tab(text: 'Entry rides')]),
         ),
         body: data == null
             ? const Center(child: CircularProgressIndicator())
@@ -70,7 +70,7 @@ class _StoreScreenState extends State<StoreScreen> {
                     margin: const EdgeInsets.fromLTRB(16, 10, 16, 0),
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFF8E1C2E), Color(0xFFD3203A)]), borderRadius: BorderRadius.circular(14)),
-                    child: Text('SVIP chhoot: har cheez ${((data!['discount'] as num) * 100).round()}% sasti', textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFFFFE58A))),
+                    child: Text('SVIP discount: everything ${((data!['discount'] as num) * 100).round()}% off', textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFFFFE58A))),
                   ),
                 Expanded(
                   child: TabBarView(children: [
@@ -110,9 +110,9 @@ class _StoreScreenState extends State<StoreScreen> {
                   Align(
                     alignment: Alignment.topRight,
                     child: on
-                        ? const Pill('Pehna hua', color: AppColors.zari, fg: Color(0xFF2A1A00))
+                        ? const Pill('Wearing', color: AppColors.zari, fg: Color(0xFF2A1A00))
                         : owned != null
-                            ? Pill('${_daysLeft(owned)} din', color: AppColors.firozi)
+                            ? Pill('${_daysLeft(owned)} days', color: AppColors.firozi)
                             : const SizedBox(height: 18),
                   ),
                   Expanded(child: Center(child: _preview(kind, id, me, 64, i))),
@@ -121,7 +121,7 @@ class _StoreScreenState extends State<StoreScreen> {
                   Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                     const CoinIcon(size: 16),
                     const SizedBox(width: 3),
-                    Text('${fmt(_price(it, 7))} / 7 din', style: const TextStyle(color: AppColors.zari, fontWeight: FontWeight.w700, fontSize: 12)),
+                    Text('${fmt(_price(it, 7))} / 7 days', style: const TextStyle(color: AppColors.zari, fontWeight: FontWeight.w700, fontSize: 12)),
                   ]),
                 ]),
               ),
@@ -174,13 +174,13 @@ class _StoreScreenState extends State<StoreScreen> {
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               SizedBox(height: 150, child: Center(child: _preview(kind, id, me, 104, 0))),
               Text('${it['name']}', textAlign: TextAlign.center, style: display(24)),
-              if (owned != null) Text('Aap ke paas: ${_daysLeft(owned)} din baqi', textAlign: TextAlign.center, style: const TextStyle(color: AppColors.firozi)),
+              if (owned != null) Text('You have ${_daysLeft(owned)} days left', textAlign: TextAlign.center, style: const TextStyle(color: AppColors.firozi)),
               const SizedBox(height: 14),
               if (kind == 'ride')
                 OutlinedButton.icon(
                   onPressed: () => _playEntry(me, id),
                   icon: const Icon(Icons.play_circle),
-                  label: const Text('Entry dekhein'),
+                  label: const Text('Preview entry'),
                 ),
               const SizedBox(height: 10),
               Row(children: [
@@ -191,21 +191,21 @@ class _StoreScreenState extends State<StoreScreen> {
                       child: ChoiceChip(
                         selected: sel == d,
                         onSelected: (_) => setS(() => sel = d),
-                        label: SizedBox(width: double.infinity, child: Text('$d din', textAlign: TextAlign.center)),
+                        label: SizedBox(width: double.infinity, child: Text('$d days', textAlign: TextAlign.center)),
                       ),
                     ),
                   ),
               ]),
               const SizedBox(height: 12),
               FilledButton(
-                onPressed: busy || me.coins < price ? null : () => run(() => api.post('/store/buy', {'kind': kind, 'itemId': id, 'days': sel}), 'Mil gaya aur pehan liya'),
-                child: Text(me.coins < price ? 'Gold kam hai (${fmt(price)})' : '${owned != null ? 'Barhayein' : 'Kharidein'} · ${fmt(price)} gold'),
+                onPressed: busy || me.coins < price ? null : () => run(() => api.post('/store/buy', {'kind': kind, 'itemId': id, 'days': sel}), 'Bought and equipped'),
+                child: Text(me.coins < price ? 'Not enough gold (${fmt(price)})' : '${owned != null ? 'Extend' : 'Buy'} · ${fmt(price)} gold'),
               ),
               if (owned != null) ...[
                 const SizedBox(height: 8),
                 TextButton(
-                  onPressed: busy ? null : () => run(() => api.post('/store/equip', {'kind': kind, 'itemId': on ? null : id}), on ? 'Utar diya' : 'Pehan liya'),
-                  child: Text(on ? 'Utarein' : 'Pehnein'),
+                  onPressed: busy ? null : () => run(() => api.post('/store/equip', {'kind': kind, 'itemId': on ? null : id}), on ? 'Taken off' : 'Equipped'),
+                  child: Text(on ? 'Take off' : 'Wear'),
                 ),
               ],
             ]),

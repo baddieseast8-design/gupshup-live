@@ -57,7 +57,7 @@ class _RoomScreenState extends State<RoomScreen> {
     if (c.rid == null && !c.loading) {
       return Scaffold(
         appBar: AppBar(),
-        body: Center(child: Text(c.error ?? 'Room band ho gaya', textAlign: TextAlign.center)),
+        body: Center(child: Text(c.error ?? 'Room closed', textAlign: TextAlign.center)),
       );
     }
     if (c.loading || c.roomId == null) {
@@ -117,7 +117,7 @@ class _RoomScreenState extends State<RoomScreen> {
                 ),
                 IconButton(tooltip: 'Minimize', icon: const Icon(Icons.expand_more), onPressed: () => Navigator.pop(context)),
                 IconButton(
-                  tooltip: 'Room chhorein',
+                  tooltip: 'Leave room',
                   icon: const Icon(Icons.power_settings_new),
                   onPressed: () async {
                     await c.close();
@@ -275,7 +275,7 @@ class _RoomScreenState extends State<RoomScreen> {
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text('PK battle', style: display(22)),
             const SizedBox(height: 6),
-            const Text('Seat 1 se 7 Laal team, seat 8 se 14 Neela team. Jis team ke players ko zyada gifts milen, woh jeet jati hai.', style: TextStyle(color: AppColors.muted)),
+            const Text('Seats 1 to 7 are the Red team, seats 8 to 14 the Blue team. The team whose players get more gifts wins.', style: TextStyle(color: AppColors.muted)),
             const SizedBox(height: 16),
             if (c.pkRunning)
               FilledButton.icon(
@@ -286,7 +286,7 @@ class _RoomScreenState extends State<RoomScreen> {
                   if (e != null && context.mounted) toast(context, e);
                 },
                 icon: const Icon(Icons.stop_circle),
-                label: const Text('PK abhi khatam karein'),
+                label: const Text('End PK now'),
               )
             else
               Row(children: [
@@ -320,16 +320,16 @@ class _RoomScreenState extends State<RoomScreen> {
     }
 
     if (s.user == null) {
-      if (!s.locked || c.isAdmin) actions.add(('Seat ${s.no} par baithein', Icons.mic, () => act('take')));
-      if (c.isAdmin) actions.add(s.locked ? ('Seat kholein', Icons.lock_open, () => act('unlock')) : ('Seat lock karein', Icons.lock, () => act('lock')));
+      if (!s.locked || c.isAdmin) actions.add(('Take seat ${s.no}', Icons.mic, () => act('take')));
+      if (c.isAdmin) actions.add(s.locked ? ('Unlock seat', Icons.lock_open, () => act('unlock')) : ('Lock seat', Icons.lock, () => act('lock')));
     } else if (mine) {
-      actions.add(('Seat chhorein', Icons.logout, () => act('leave')));
+      actions.add(('Leave seat', Icons.logout, () => act('leave')));
     } else {
-      actions.add(('Gift bhejein', Icons.card_giftcard, () async => showGiftSheet(context, c, preselect: s.user)));
+      actions.add(('Send gift', Icons.card_giftcard, () async => showGiftSheet(context, c, preselect: s.user)));
       if (c.isAdmin) {
         actions.add(s.muted ? ('Unmute', Icons.mic, () => act('unmute')) : ('Mute', Icons.mic_off, () => act('mute')));
-        actions.add(('Seat se hatayein', Icons.person_remove, () => act('kick')));
-        actions.add(('Room se block karein', Icons.block, () async {
+        actions.add(('Remove from seat', Icons.person_remove, () => act('kick')));
+        actions.add(('Block from room', Icons.block, () async {
           try {
             await context.read<Session>().api.post('/rooms/${c.rid}/blocks', {'sid': s.user!.sid});
           } catch (e) {
@@ -394,7 +394,7 @@ class _RoomScreenState extends State<RoomScreen> {
           ]),
           const SizedBox(height: 16),
           Row(children: [
-            _stat('Aaj ke visitors', c.stats['visitorsToday'], const Color(0xFF8B3FE0)),
+            _stat('Visitors today', c.stats['visitorsToday'], const Color(0xFF8B3FE0)),
             const SizedBox(width: 8),
             _stat('Followers', c.stats['followers'], const Color(0xFFEA580C)),
             const SizedBox(width: 8),

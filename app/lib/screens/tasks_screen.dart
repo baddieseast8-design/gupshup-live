@@ -58,7 +58,7 @@ class _TasksScreenState extends State<TasksScreen> {
   Widget build(BuildContext context) {
     final d = data;
     return Scaffold(
-      appBar: AppBar(title: const Text('Rozana inaam')),
+      appBar: AppBar(title: const Text('Daily rewards')),
       body: d == null
           ? const Center(child: CircularProgressIndicator())
           : RefreshIndicator(
@@ -67,9 +67,9 @@ class _TasksScreenState extends State<TasksScreen> {
               child: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 32), children: [
                 _checkin(Map<String, dynamic>.from(d['checkin'] as Map)),
                 const SizedBox(height: 20),
-                Text('Aaj ke kaam', style: display(20)),
+                Text('Daily tasks', style: display(20)),
                 const SizedBox(height: 4),
-                const Text('Kaam poora karein aur gold lein. Har raat 12 baje naye kaam.', style: TextStyle(color: AppColors.muted, fontSize: 13)),
+                const Text('Finish tasks to earn gold. New tasks every night at 12.', style: TextStyle(color: AppColors.muted, fontSize: 13)),
                 const SizedBox(height: 12),
                 for (final t in (d['tasks'] as List).map((e) => Map<String, dynamic>.from(e as Map))) _task(t),
               ]),
@@ -95,10 +95,10 @@ class _TasksScreenState extends State<TasksScreen> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Expanded(child: Text('Check-in', style: display(22))),
-          Pill('$streak din lagatar', color: AppColors.mehndi, fontSize: 12),
+          Pill('$streak days in a row', color: AppColors.mehndi, fontSize: 12),
         ]),
         const SizedBox(height: 4),
-        const Text('Roz aayein, inaam barhta jayega. Ek din chhoota to phir din 1 se.', style: TextStyle(color: AppColors.muted, fontSize: 12)),
+        const Text('Come every day and the reward grows. Miss a day and you start again from day 1.', style: TextStyle(color: AppColors.muted, fontSize: 12)),
         const SizedBox(height: 14),
         SizedBox(
           height: 96,
@@ -117,8 +117,8 @@ class _TasksScreenState extends State<TasksScreen> {
         SizedBox(
           width: double.infinity,
           child: FilledButton(
-            onPressed: done || busy ? null : () => _do('/tasks/checkin', (r) => '+${fmt(asInt(r['coins']))} gold mil gaya!', cardIndex: todayIndex),
-            child: Text(done ? 'Aaj ho gaya, kal phir aayein' : 'Check-in karein · +${fmt(rewards[todayIndex])} gold'),
+            onPressed: done || busy ? null : () => _do('/tasks/checkin', (r) => '+${fmt(asInt(r['coins']))} gold received!', cardIndex: todayIndex),
+            child: Text(done ? 'Done for today, come back tomorrow' : 'Check in · +${fmt(rewards[todayIndex])} gold'),
           ),
         ),
       ]),
@@ -136,7 +136,7 @@ class _TasksScreenState extends State<TasksScreen> {
       ),
       child: Stack(alignment: Alignment.center, children: [
         Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-          Text('Din ${i + 1}', style: const TextStyle(fontSize: 10, color: AppColors.muted, fontWeight: FontWeight.w700)),
+          Text('Day ${i + 1}', style: const TextStyle(fontSize: 10, color: AppColors.muted, fontWeight: FontWeight.w700)),
           const SizedBox(height: 4),
           Art3d(i == 6 ? 'money_bag' : 'coin', size: i == 6 ? 40 : 28),
           const SizedBox(height: 2),
@@ -196,11 +196,11 @@ class _TasksScreenState extends State<TasksScreen> {
         ),
         const SizedBox(width: 10),
         claimed
-            ? const Pill('Mil gaya', color: AppColors.raised)
+            ? const Pill('Claimed', color: AppColors.raised)
             : FilledButton(
                 style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 14), visualDensity: VisualDensity.compact),
                 onPressed: done && !busy ? () => _do('/tasks/${t['id']}/claim', (r) => '+${fmt(asInt(r['coins']))} gold') : null,
-                child: Text(done ? 'Lein' : 'Baqi'),
+                child: Text(done ? 'Claim' : 'Pending'),
               ),
       ]),
     );

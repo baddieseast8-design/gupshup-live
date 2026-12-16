@@ -30,7 +30,7 @@ void _android() {
     s = s.replaceFirstMapped(RegExp(r'<manifest[^>]*>'), (m) => '${m.group(0)}\n$missing');
   }
   // app name under the icon
-  s = s.replaceAll(RegExp(r'android:label="[^"]*"'), 'android:label="Gupshup Live"');
+  s = s.replaceAll(RegExp(r'android:label="[^"]*"'), 'android:label="Pizzu Voice Chat"');
   if (!s.contains('usesCleartextTraffic')) {
     s = s.replaceFirst('<application', '<application\n        android:usesCleartextTraffic="true"');
   }

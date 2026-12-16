@@ -325,6 +325,20 @@ export async function addColumns(db) {
       if (!n) await db('offers').insert(o);
     }
   }
+  // the app went English: rename the slider offers that still carry the old default text
+  const OLD_OFFER_TITLES = {
+    'Pehli recharge par double gold': 0, 'Shahi hafta bundle': 1, 'Naye frames aa gaye': 2, 'SVIP le kar muft sawari': 3,
+    'PK battle': 4, 'Apni family banayein': 5, 'Rozana inaam': 6,
+  };
+  {
+    const { DEFAULT_OFFERS } = await import('./config.js');
+    for (const [old, i] of Object.entries(OLD_OFFER_TITLES)) {
+      const o = DEFAULT_OFFERS[i];
+      const q = db('offers').where({ title: old });
+      if (old === 'PK battle') q.where({ subtitle: 'Laal ya Neela, apni team jitayein' });
+      await q.update({ title: o.title, subtitle: o.subtitle, badge: o.badge });
+    }
+  }
   await add('purchases', 'kind', (t) => t.string('kind').notNullable().defaultTo('coins'));
   if (!(await db.schema.hasTable('settlements'))) {
     await db.schema.createTable('settlements', (t) => {

@@ -6,11 +6,11 @@ export const CHECKIN_REWARDS = [500, 800, 1000, 1500, 2000, 3000, 5000];
 
 // Daily tasks, counted from what the user actually did today (PK time).
 export const DAILY_TASKS = [
-  { id: 'enter_room', title: 'Kisi room mein jayein', target: 1, reward: 200, icon: 'room' },
-  { id: 'mic_30', title: 'Mic par 30 minute', target: 30, reward: 600, icon: 'mic' },
-  { id: 'send_gift', title: 'Ek gift bhejein', target: 1, reward: 300, icon: 'gift' },
-  { id: 'chat_3', title: '3 messages bhejein', target: 3, reward: 200, icon: 'chat' },
-  { id: 'moment_1', title: 'Ek Moment post karein', target: 1, reward: 300, icon: 'moment' },
+  { id: 'enter_room', title: 'Enter a room', target: 1, reward: 200, icon: 'room' },
+  { id: 'mic_30', title: '30 minutes on mic', target: 30, reward: 600, icon: 'mic' },
+  { id: 'send_gift', title: 'Send a gift', target: 1, reward: 300, icon: 'gift' },
+  { id: 'chat_3', title: 'Send 3 messages', target: 3, reward: 200, icon: 'chat' },
+  { id: 'moment_1', title: 'Post a Moment', target: 1, reward: 300, icon: 'moment' },
 ];
 
 const DAY = 86400e3;
@@ -60,7 +60,7 @@ export default function taskRoutes(db) {
 
   r.post('/checkin', wrap(async (req, res) => {
     const s = await state(req.user.id);
-    if (s.checkin.doneToday) throw new HttpError(409, 'Aaj ka check-in ho chuka');
+    if (s.checkin.doneToday) throw new HttpError(409, 'Already checked in today');
     const streak = s.checkin.streak + 1;
     const coins = CHECKIN_REWARDS[(streak - 1) % 7];
     const bal = await db.transaction(async (trx) => {
@@ -73,9 +73,9 @@ export default function taskRoutes(db) {
   r.post('/:id/claim', wrap(async (req, res) => {
     const s = await state(req.user.id);
     const t = s.tasks.find((x) => x.id === req.params.id);
-    if (!t) throw new HttpError(404, 'Task nahi mila');
-    if (t.claimed) throw new HttpError(409, 'Inaam le chuke hain');
-    if (!t.done) throw new HttpError(400, 'Pehle task poora karein');
+    if (!t) throw new HttpError(404, 'Task not found');
+    if (t.claimed) throw new HttpError(409, 'Reward already claimed');
+    if (!t.done) throw new HttpError(400, 'Finish the task first');
     const bal = await db.transaction(async (trx) => {
       await trx('task_claims').insert({ user_id: req.user.id, day: s.day, task_id: t.id });
       return changeBalance(trx, req.user.id, 'coins', t.reward, 'task', `${s.day}:${t.id}`);

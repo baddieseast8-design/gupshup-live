@@ -36,26 +36,26 @@ export default function panelRoutes(db, rt) {
   r.post('/login', limiter, wrap(async (req, res) => {
     const body = loginSchema.parse(req.body);
     const u = await db('users').where({ phone_panel: body.login }).first();
-    if (!u || !u.panel_hash || !(await bcrypt.compare(body.password, u.panel_hash))) throw new HttpError(401, 'Login ya password ghalat');
-    if (u.banned) throw new HttpError(403, 'Account band hai');
-    if (!['owner', 'official'].includes(u.role)) throw new HttpError(403, 'Panel sirf Owner aur Official ke liye');
+    if (!u || !u.panel_hash || !(await bcrypt.compare(body.password, u.panel_hash))) throw new HttpError(401, 'Wrong login or password');
+    if (u.banned) throw new HttpError(403, 'This account is banned');
+    if (!['owner', 'official'].includes(u.role)) throw new HttpError(403, 'The panel is for the Owner and Officials only');
     res.json({ token: signToken(u), user: privateUser(u) });
   }));
 
   r.use(authRequired(db));
   r.use((req, _res, next) => {
-    if (!['owner', 'official'].includes(req.user.role)) return next(new HttpError(403, 'Panel sirf Owner aur Official ke liye'));
+    if (!['owner', 'official'].includes(req.user.role)) return next(new HttpError(403, 'The panel is for the Owner and Officials only'));
     next();
   });
   const ownerOnly = (req) => {
-    if (req.user.role !== 'owner') throw new HttpError(403, 'Sirf Owner');
+    if (req.user.role !== 'owner') throw new HttpError(403, 'Only the Owner');
   };
 
   r.get('/me', (req, res) => res.json({ user: privateUser(req.user), login: req.user.phone_panel }));
 
   r.post('/password', wrap(async (req, res) => {
     const body = z.object({ old: z.string(), password: z.string().min(6).max(100) }).parse(req.body);
-    if (!(await bcrypt.compare(body.old, req.user.panel_hash || ''))) throw new HttpError(400, 'Purana password ghalat');
+    if (!(await bcrypt.compare(body.old, req.user.panel_hash || ''))) throw new HttpError(400, 'Old password is wrong');
     await db('users').where({ id: req.user.id }).update({ panel_hash: await bcrypt.hash(body.password, 10) });
     res.json({ ok: true });
   }));
@@ -97,7 +97,7 @@ export default function panelRoutes(db, rt) {
   r.post('/officials', wrap(async (req, res) => {
     ownerOnly(req);
     const body = loginSchema.extend({ name: z.string().trim().min(2).max(30) }).parse(req.body);
-    if (await db('users').where({ phone_panel: body.login }).first()) throw new HttpError(409, 'Ye login pehle se hai');
+    if (await db('users').where({ phone_panel: body.login }).first()) throw new HttpError(409, 'This login is taken');
     const sid = await uniqueNumber(db, 'users', 'sid', 8);
     await db('users').insert({ sid, name: body.name, role: 'official', created_by: req.user.id, phone_panel: body.login, panel_hash: await bcrypt.hash(body.password, 10), coins: 0 });
     res.json({ ok: true, sid });
@@ -107,7 +107,7 @@ export default function panelRoutes(db, rt) {
     ownerOnly(req);
     const body = z.object({ banned: z.boolean().optional(), password: z.string().min(6).max(100).optional(), name: z.string().trim().min(2).max(30).optional() }).parse(req.body);
     const o = await db('users').where({ sid: Number(req.params.sid), role: 'official' }).first();
-    if (!o) throw new HttpError(404, 'Official nahi mila');
+    if (!o) throw new HttpError(404, 'Official not found');
     const upd = {};
     if (body.banned !== undefined) upd.banned = body.banned;
     if (body.name) upd.name = body.name;
@@ -119,8 +119,8 @@ export default function panelRoutes(db, rt) {
   // ---- super admins
   async function mySuperAdmin(req, sid) {
     const sa = await db('users').where({ sid: Number(sid), role: 'superadmin' }).first();
-    if (!sa) throw new HttpError(404, 'Super Admin nahi mila');
-    if (req.user.role === 'official' && sa.created_by !== req.user.id) throw new HttpError(403, 'Ye Super Admin aap ki team mein nahi');
+    if (!sa) throw new HttpError(404, 'Super Admin not found');
+    if (req.user.role === 'official' && sa.created_by !== req.user.id) throw new HttpError(403, 'This Super Admin is not in your team');
     return sa;
   }
 
@@ -143,16 +143,16 @@ export default function panelRoutes(db, rt) {
     const body = z.object({ sid: z.number().int(), officialSid: z.number().int().optional() }).parse(req.body);
     let parentId = req.user.id;
     if (req.user.role === 'owner') {
-      if (!body.officialSid) throw new HttpError(400, 'Official chunein');
+      if (!body.officialSid) throw new HttpError(400, 'Pick an Official');
       const o = await db('users').where({ sid: body.officialSid, role: 'official' }).first();
-      if (!o) throw new HttpError(404, 'Official nahi mila');
+      if (!o) throw new HttpError(404, 'Official not found');
       parentId = o.id;
     }
     const u = await db('users').where({ sid: body.sid }).first();
-    if (!u) throw new HttpError(404, 'Is SID ka user nahi mila');
-    if (u.role !== 'user') throw new HttpError(409, `Is user ka role pehle se ${u.role} hai`);
+    if (!u) throw new HttpError(404, 'No user with this SID');
+    if (u.role !== 'user') throw new HttpError(409, `This user is already ${u.role}`);
     await db('users').where({ id: u.id }).update({ role: 'superadmin', created_by: parentId });
-    await db('messages').insert({ from_id: parentId, to_id: u.id, type: 'system', body: 'Mubarak ho! Aap ab Super Admin hain. Sawal ke liye apne Official ko yahin message karein.', created_ms: Date.now() });
+    await db('messages').insert({ from_id: parentId, to_id: u.id, type: 'system', body: 'Congratulations! You are now a Super Admin. For questions, message your Official right here.', created_ms: Date.now() });
     rt?.emitUser?.(u.id, 'profile:update', { user: publicUser(await db('users').where({ id: u.id }).first()) });
     res.json({ ok: true });
   }));
@@ -181,11 +181,11 @@ export default function panelRoutes(db, rt) {
   // ---- chat: officials talk only to their own Super Admins; the owner talks to officials and Super Admins
   async function chatPeer(req, sid) {
     const peer = await db('users').where({ sid: Number(sid) }).first();
-    if (!peer) throw new HttpError(404, 'User nahi mila');
+    if (!peer) throw new HttpError(404, 'User not found');
     if (req.user.role === 'official') {
-      if (peer.role !== 'superadmin' || peer.created_by !== req.user.id) throw new HttpError(403, 'Official sirf apne Super Admins se baat kar sakta hai');
+      if (peer.role !== 'superadmin' || peer.created_by !== req.user.id) throw new HttpError(403, 'An Official can only chat with their own Super Admins');
     } else if (!['official', 'superadmin'].includes(peer.role)) {
-      throw new HttpError(403, 'Owner yahan Officials aur Super Admins se baat karta hai');
+      throw new HttpError(403, 'Here the Owner chats with Officials and Super Admins');
     }
     return peer;
   }
@@ -224,8 +224,8 @@ export default function panelRoutes(db, rt) {
     ownerOnly(req);
     const body = z.object({ banned: z.boolean() }).parse(req.body);
     const u = await db('users').where({ sid: Number(req.params.sid) }).first();
-    if (!u) throw new HttpError(404, 'User nahi mila');
-    if (u.role === 'owner') throw new HttpError(400, 'Owner ko band nahi kar sakte');
+    if (!u) throw new HttpError(404, 'User not found');
+    if (u.role === 'owner') throw new HttpError(400, 'The Owner cannot be banned');
     await db('users').where({ id: u.id }).update({ banned: body.banned });
     res.json({ ok: true });
   }));

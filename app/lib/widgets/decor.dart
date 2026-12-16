@@ -47,7 +47,8 @@ const imageFrames = <String, List<Color>>{
   'role_room_owner': [Color(0xFFF2B544), Color(0xFF3A2A10)],
   'role_room_admin': [Color(0xFF0D9488), Color(0xFFE5E7EB)],
 };
-const imageFrameOuter = 1.55;
+/// frame size / avatar size for each picture frame (matches the artwork)
+const imageFrameOuter = <String, double>{'role_official': 1.8, 'role_superadmin': 1.62, 'role_manager': 1.65, 'role_bd': 1.6, 'role_agency': 1.7, 'role_host': 1.62, 'role_room_owner': 1.62, 'role_room_admin': 1.78, 'f_gulab': 1.6, 'f_dil': 1.62, 'f_sitare': 1.62, 'f_heera': 1.66, 'f_azdaha': 1.7};
 
 /// Frame a room gives its owner and supervisors while they sit in it.
 String? roomRoleFrame(String? roomRole) => roomRole == 'owner'
@@ -87,8 +88,8 @@ Widget rideArt(String? rideId, double size, {bool glow = false}) {
 }
 
 const rideNames = <String, String>{
-  'rickshaw': 'Rangeela rickshaw', 'bike': 'Sports bike', 'truck_art': 'Truck art', 'sports_car': 'Lal sports car',
-  'royal_horse': 'Shahi ghora', 'magic_carpet': 'Uran khatola', 'dragon': 'Azdaha', 'jet': 'Private jet',
+  'rickshaw': 'Colorful rickshaw', 'bike': 'Sports bike', 'truck_art': 'Truck art', 'sports_car': 'Red sports car',
+  'royal_horse': 'Royal horse', 'magic_carpet': 'Magic carpet', 'dragon': 'Dragon', 'jet': 'Private jet',
 };
 
 /// Animated decorative ring around an avatar. [size] is the avatar size; the
@@ -98,7 +99,7 @@ class DecorFrame extends StatefulWidget {
   final String frameId;
   final double size;
   final Widget child;
-  static double outer(double size, [String? frameId]) => size * (imageFrames.containsKey(frameId) ? imageFrameOuter : 1.3);
+  static double outer(double size, [String? frameId]) => size * (imageFrameOuter[frameId] ?? 1.3);
   @override
   State<DecorFrame> createState() => _DecorFrameState();
 }
@@ -349,7 +350,7 @@ class RideEntry extends StatelessWidget {
                       Expanded(
                         child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
                           Text(user.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: display(big ? 18 : 16, color: Colors.white)),
-                          Text(rideId == null ? 'room mein aa gaye' : '${rideNames[rideId] ?? ''} par aa gaye', maxLines: 1, style: TextStyle(fontSize: 12, color: look.colors[1], fontWeight: FontWeight.w700)),
+                          Text(rideId == null ? 'joined the room' : 'arrived on ${rideNames[rideId] ?? ''}', maxLines: 1, style: TextStyle(fontSize: 12, color: look.colors[1], fontWeight: FontWeight.w700)),
                         ]),
                       ),
                       if (user.svipLevel > 0) Pill('SVIP${user.svipLevel}', color: Colors.black26, fg: const Color(0xFFFFE58A)),
@@ -486,16 +487,16 @@ class Privilege {
 const svipPrivileges = <Privilege>[
   Privilege('SVIP badge', 1, Icons.verified, Color(0xFFF2B544)),
   Privilege('SVIP frame', 1, Icons.blur_circular, Color(0xFFE5487D)),
-  Privilege('Muft entry sawari', 1, Icons.directions_car_filled, Color(0xFF27C2B0)),
-  Privilege('Rangeen naam', 2, Icons.format_color_text, Color(0xFF5EEAD4)),
-  Privilege('Pyar stickers', 2, Icons.favorite, Color(0xFFFF7AA8)),
+  Privilege('Free entry ride', 1, Icons.directions_car_filled, Color(0xFF27C2B0)),
+  Privilege('Colored name', 2, Icons.format_color_text, Color(0xFF5EEAD4)),
+  Privilege('Love stickers', 2, Icons.favorite, Color(0xFFFF7AA8)),
   Privilege('Chat bubble', 3, Icons.chat_bubble, Color(0xFF6FB6FF)),
-  Privilege('Rangeen mic lehar', 3, Icons.graphic_eq, Color(0xFF8FE39B)),
-  Privilege('Bara entry banner', 4, Icons.campaign, Color(0xFFFF9D5C)),
-  Privilege('Shahi stickers', 5, Icons.emoji_events, Color(0xFFFFD36E)),
-  Privilege('Kick se hifazat', 5, Icons.shield, Color(0xFF9B6BFF)),
-  Privilege('Dukaan 10% chhoot', 6, Icons.local_offer, Color(0xFF38BDF8)),
-  Privilege('Dukaan 20% chhoot', 8, Icons.sell, Color(0xFFF87171)),
+  Privilege('Colored mic wave', 3, Icons.graphic_eq, Color(0xFF8FE39B)),
+  Privilege('Big entry banner', 4, Icons.campaign, Color(0xFFFF9D5C)),
+  Privilege('Royal stickers', 5, Icons.emoji_events, Color(0xFFFFD36E)),
+  Privilege('Kick protection', 5, Icons.shield, Color(0xFF9B6BFF)),
+  Privilege('Store 10% off', 6, Icons.local_offer, Color(0xFF38BDF8)),
+  Privilege('Store 20% off', 8, Icons.sell, Color(0xFFF87171)),
 ];
 
 const svipRides = [null, 'rickshaw', 'rickshaw', 'bike', 'truck_art', 'sports_car', 'royal_horse', 'magic_carpet', 'dragon'];

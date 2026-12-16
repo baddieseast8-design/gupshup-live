@@ -224,7 +224,7 @@ class _BundlesScreenState extends State<BundlesScreen> {
   Widget build(BuildContext context) {
     final list = bundles;
     return Scaffold(
-      appBar: AppBar(title: const Text('Bundles aur offers')),
+      appBar: AppBar(title: const Text('Bundles and offers')),
       body: list == null
           ? const Center(child: CircularProgressIndicator())
           : ListView.separated(
@@ -289,7 +289,7 @@ class _BundleCard extends StatelessWidget {
                     ),
                   ),
                   Text('${it['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
-                  Text('${it['days']} din', style: const TextStyle(fontSize: 11, color: AppColors.muted)),
+                  Text('${it['days']} days', style: const TextStyle(fontSize: 11, color: AppColors.muted)),
                 ]),
               ),
             if (svip != null)
@@ -310,7 +310,7 @@ class _BundleCard extends StatelessWidget {
                     ),
                   ),
                   Text('SVIP${svip['level']}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
-                  Text('${svip['days']} din', style: const TextStyle(fontSize: 11, color: AppColors.muted)),
+                  Text('${svip['days']} days', style: const TextStyle(fontSize: 11, color: AppColors.muted)),
                 ]),
               ),
           ]),
@@ -321,9 +321,9 @@ class _BundleCard extends StatelessWidget {
           const SizedBox(width: 4),
           Text(fmt(coins), style: display(22, color: AppColors.zari)),
           const SizedBox(width: 8),
-          if (worth > 0) Text('Qeemat ${fmt(worth)}', style: const TextStyle(color: AppColors.muted, decoration: TextDecoration.lineThrough, fontSize: 12)),
+          if (worth > 0) Text('Worth ${fmt(worth)}', style: const TextStyle(color: AppColors.muted, decoration: TextDecoration.lineThrough, fontSize: 12)),
           const Spacer(),
-          if (off > 0) Text('$off% bachat', style: const TextStyle(color: AppColors.firozi, fontWeight: FontWeight.w800)),
+          if (off > 0) Text('Save $off%', style: const TextStyle(color: AppColors.firozi, fontWeight: FontWeight.w800)),
         ]),
         const SizedBox(height: 12),
         SizedBox(
@@ -333,7 +333,7 @@ class _BundleCard extends StatelessWidget {
               final err = await Billing.instance.buy(pid);
               if (err != null && context.mounted) toast(context, err);
             },
-            child: Text(price == null ? 'Google Play se kharidein' : 'Kharidein · $price'),
+            child: Text(price == null ? 'Buy on Google Play' : 'Buy · $price'),
           ),
         ),
       ]),

@@ -123,7 +123,7 @@ class PkResultOverlay extends StatelessWidget {
   Widget build(BuildContext context) {
     final w = result['winner'];
     final color = w == 'red' ? _red : w == 'blue' ? _blue : AppColors.zari;
-    final title = w == 'draw' ? 'Barabar!' : '${w == 'red' ? 'Laal' : 'Neela'} team jeet gayi!';
+    final title = w == 'draw' ? 'Draw!' : '${w == 'red' ? 'Red' : 'Blue'} team wins!';
     final top = ((w == 'blue' ? result['topBlue'] : result['topRed']) as List? ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
     return IgnorePointer(
       child: Center(
@@ -148,7 +148,7 @@ class PkResultOverlay extends StatelessWidget {
               Text('${fmt(asInt(result['red']))}  :  ${fmt(asInt(result['blue']))}', style: display(20, color: const Color(0xFFFFE58A))),
               if (top.isNotEmpty && w != 'draw') ...[
                 const SizedBox(height: 12),
-                const Text('Sab se bare supporters', style: TextStyle(color: Colors.white70, fontSize: 12)),
+                const Text('Top supporters', style: TextStyle(color: Colors.white70, fontSize: 12)),
                 const SizedBox(height: 8),
                 Row(mainAxisSize: MainAxisSize.min, children: [
                   for (final t in top)

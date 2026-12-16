@@ -77,11 +77,11 @@ class _HomeScreenState extends State<HomeScreen> {
       builder: (c) {
         final t = TextEditingController();
         return AlertDialog(
-          title: const Text('Apna room banayein'),
-          content: TextField(controller: t, maxLength: 40, decoration: const InputDecoration(hintText: 'Room ka naam')),
+          title: const Text('Create your room'),
+          content: TextField(controller: t, maxLength: 40, decoration: const InputDecoration(hintText: 'Room name')),
           actions: [
             TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
-            FilledButton(onPressed: () => Navigator.pop(c, t.text.trim()), child: const Text('Banayein')),
+            FilledButton(onPressed: () => Navigator.pop(c, t.text.trim()), child: const Text('Create')),
           ],
         );
       },
@@ -105,7 +105,7 @@ class _HomeScreenState extends State<HomeScreen> {
         backgroundColor: AppColors.zari,
         foregroundColor: const Color(0xFF2A1A00),
         icon: const Icon(Icons.mic),
-        label: Text(context.watch<Session>().myRoom == null ? 'Room banayein' : 'Mera room'),
+        label: Text(context.watch<Session>().myRoom == null ? 'Create room' : 'My room'),
       ),
       body: RefreshIndicator(
         onRefresh: () async {
@@ -134,7 +134,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   const Spacer(),
                   IconButton(
-                    tooltip: 'Rozana inaam',
+                    tooltip: 'Daily rewards',
                     icon: const Icon(Icons.redeem, size: 26, color: AppColors.zari),
                     onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TasksScreen())),
                   ),
@@ -210,7 +210,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             )
           else if (_rooms.isEmpty)
-            SliverFillRemaining(child: Center(child: Text('Abhi koi room live nahi.\nApna room banayein aur pehli mehfil sajayein.', textAlign: TextAlign.center, style: display(18, color: AppColors.muted, weight: FontWeight.w600))))
+            SliverFillRemaining(child: Center(child: Text('No rooms are live yet.\nCreate your room and start the first party.', textAlign: TextAlign.center, style: display(18, color: AppColors.muted, weight: FontWeight.w600))))
           else ...[
             _roomGrid(0, _rooms.length < 4 ? _rooms.length : 4, bottom: 12),
             const SliverToBoxAdapter(child: Padding(padding: EdgeInsets.only(bottom: 14), child: OfferSlider())),
@@ -322,7 +322,7 @@ class _RoomTile extends StatelessWidget {
 }
 
 class _RoomSearch extends SearchDelegate<void> {
-  _RoomSearch(this.session) : super(searchFieldLabel: 'Naam ya SID');
+  _RoomSearch(this.session) : super(searchFieldLabel: 'Name or SID');
   final Session session;
 
   @override
@@ -338,7 +338,7 @@ class _RoomSearch extends SearchDelegate<void> {
       builder: (c, snap) {
         if (!snap.hasData) return const Center(child: CircularProgressIndicator());
         final users = (snap.data!['users'] as List).map((e) => AppUser.fromJson(Map<String, dynamic>.from(e as Map))).toList();
-        if (users.isEmpty) return const Center(child: Text('Kuch nahi mila'));
+        if (users.isEmpty) return const Center(child: Text('Nothing found'));
         return ListView(children: [
           for (final u in users)
             ListTile(leading: Avatar(user: u), title: Text(u.name, style: TextStyle(color: nameColor(u))), subtitle: Text('SID ${u.sid}')),

@@ -53,11 +53,11 @@ class _LoginScreenState extends State<LoginScreen> {
                   child: const Icon(Icons.graphic_eq_rounded, size: 52, color: Color(0xFF2A1A00)),
                 ),
                 const SizedBox(height: 18),
-                Text('Gupshup Live', textAlign: TextAlign.center, style: display(42)),
+                Text('Pizzu Voice Chat', textAlign: TextAlign.center, style: display(42)),
               ]),
             ),
             const SizedBox(height: 8),
-            const Text('Raat ki mehfil, dosto ki awaaz', textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted, fontSize: 15)),
+            const Text('Voice parties with your friends', textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted, fontSize: 15)),
             const SizedBox(height: 48),
             TextField(
               controller: _phone,
@@ -82,25 +82,25 @@ class _LoginScreenState extends State<LoginScreen> {
                         if (!_codeSent) {
                           final dev = await s.sendOtp(_phone.text.trim());
                           setState(() => _codeSent = true);
-                          if (dev && mounted) toast(context, 'Test mode: code 123456 hai');
+                          if (dev && mounted) toast(context, 'Test mode: the code is 123456');
                         } else {
                           await s.verifyOtp(_phone.text.trim(), _code.text.trim());
                         }
                       }),
-              child: Text(_codeSent ? 'Login' : 'Code bhejein'),
+              child: Text(_codeSent ? 'Login' : 'Send code'),
             ),
             if (_codeSent)
-              TextButton(onPressed: () => setState(() => _codeSent = false), child: const Text('Number badlein')),
+              TextButton(onPressed: () => setState(() => _codeSent = false), child: const Text('Change number')),
             const SizedBox(height: 12),
             OutlinedButton(
               onPressed: _busy ? null : () => _run(s.guestLogin),
               style: OutlinedButton.styleFrom(minimumSize: const Size(48, 50), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(25))),
-              child: const Text('Guest ke taur par dekhein'),
+              child: const Text('Continue as guest'),
             ),
             const SizedBox(height: 8),
             TextButton.icon(
               icon: const Icon(Icons.dns_outlined, size: 18),
-              label: Text(apiUrl.isEmpty ? 'Server address likhein' : 'Server: $apiUrl', overflow: TextOverflow.ellipsis),
+              label: Text(apiUrl.isEmpty ? 'Enter server address' : 'Server: $apiUrl', overflow: TextOverflow.ellipsis),
               onPressed: () async {
                 final t = TextEditingController(text: apiUrl);
                 final v = await showDialog<String>(
@@ -118,7 +118,7 @@ class _LoginScreenState extends State<LoginScreen> {
               },
             ),
             const SizedBox(height: 16),
-            const Text('Login karke aap Terms aur Privacy Policy se mutafiq hain.', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: AppColors.muted)),
+            const Text('By logging in you agree to the Terms and Privacy Policy.', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: AppColors.muted)),
           ],
         ),
       ),

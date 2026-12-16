@@ -1,4 +1,4 @@
-// Gupshup Live control room: owner and officials. Plain JS, no build step.
+// Pizzu Voice Chat control room: owner and officials. Plain JS, no build step.
 (() => {
   const $ = (s, el = document) => el.querySelector(s);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -27,8 +27,8 @@
       body: opts.body ? JSON.stringify(opts.body) : undefined,
     });
     const data = await res.json().catch(() => ({}));
-    if (res.status === 401 && token) { logout(); throw new Error('Dobara login karein'); }
-    if (!res.ok) throw new Error(data.error || 'Kuch ghalat ho gaya');
+    if (res.status === 401 && token) { logout(); throw new Error('Please log in again'); }
+    if (!res.ok) throw new Error(data.error || 'Something went wrong');
     return data;
   }
 
@@ -45,7 +45,7 @@
     dashboard: { label: 'Dashboard', render: dashboard },
     officials: { label: 'Officials', owner: true, render: officials },
     superadmins: { label: 'Super Admins', render: superAdmins },
-    chat: { label: 'Baat cheet', render: chat },
+    chat: { label: 'Chat', render: chat },
     salary: { label: 'Salary', owner: true, render: salary },
     users: { label: 'App users', owner: true, render: users },
     offers: { label: 'Home offers', render: offers },
@@ -68,7 +68,7 @@
     $('.side').classList.remove('open');
     nav();
     const view = $('#view');
-    view.innerHTML = '<p class="muted">Load ho raha hai…</p>';
+    view.innerHTML = '<p class="muted">Loading…</p>';
     try {
       await page.render(view, arg);
     } catch (e) {
@@ -82,16 +82,16 @@
     const r = d.roles;
     const chain = me.role === 'owner'
       ? ['Owner', 'Official', 'Super Admin', 'Manager', 'BD', 'Agency', 'Host']
-      : ['Aap (Official)', 'Super Admin', 'Manager', 'BD', 'Agency', 'Host'];
+      : ['You (Official)', 'Super Admin', 'Manager', 'BD', 'Agency', 'Host'];
     view.innerHTML = `
       <div class="hero">
-        <h1>Salam, ${esc(me.name)}</h1>
-        <p class="muted">${me.role === 'owner' ? 'Poori app ka control yahan se.' : 'Apni Super Admin team yahan se chalayein.'}</p>
+        <h1>Hello, ${esc(me.name)}</h1>
+        <p class="muted">${me.role === 'owner' ? 'Run the whole app from here.' : 'Run your Super Admin team from here.'}</p>
         <div class="chain">${chain.map((c, i) => `${i ? '<i>›</i>' : ''}<span>${c}</span>`).join('')}</div>
       </div>
       <div class="grid">
         ${me.role === 'owner' ? stat('Officials', r.official) : ''}
-        ${stat(me.role === 'owner' ? 'Super Admins' : 'Meri Super Admins', d.mySuperAdmins)}
+        ${stat(me.role === 'owner' ? 'Super Admins' : 'My Super Admins', d.mySuperAdmins)}
         ${stat('Managers', r.manager)}
         ${stat('BDs', r.bd)}
         ${stat('Agencies', r.agency)}
@@ -99,12 +99,12 @@
         ${stat('Users', r.user)}
         ${stat('Rooms', d.rooms)}
       </div>
-      <h3 style="margin-top:22px">Pichle 24 ghante</h3>
+      <h3 style="margin-top:22px">Last 24 hours</h3>
       <div class="grid">
-        ${stat('Naye users', d.today.newUsers)}
+        ${stat('New users', d.today.newUsers)}
         ${stat('Gifts (gold)', d.today.giftGold)}
-        ${stat('Play Store kharidari', d.today.storePurchases)}
-        ${stat('Bika hua gold', d.today.purchasedGold)}
+        ${stat('Play Store purchases', d.today.storePurchases)}
+        ${stat('Gold sold', d.today.purchasedGold)}
       </div>`;
   }
   const stat = (lbl, n) => `<div class="card stat"><div class="num">${fmt(n)}</div><div class="lbl">${lbl}</div></div>`;
@@ -113,12 +113,12 @@
     const d = await api('officials');
     view.innerHTML = `
       <div class="card stack">
-        <h3>Naya Official banayein</h3>
+        <h3>Add an Official</h3>
         <form id="offForm" class="form">
-          <label>Naam<input name="name" required minlength="2"></label>
+          <label>Name<input name="name" required minlength="2"></label>
           <label>Login<input name="login" required minlength="3"></label>
           <label>Password<input name="password" type="password" required minlength="6"></label>
-          <button class="btn gold">Banayein</button>
+          <button class="btn gold">Create</button>
         </form>
       </div>
       <div class="card" style="margin-top:14px">
@@ -129,26 +129,26 @@
               <td>${av(o)}${esc(o.name)} <span class="muted small">SID ${o.sid}</span></td>
               <td>${esc(o.login)}</td>
               <td>${o.superAdmins}</td>
-              <td><span class="pill ${o.banned ? 'no' : 'ok'}">${o.banned ? 'Band' : 'Active'}</span></td>
+              <td><span class="pill ${o.banned ? 'no' : 'ok'}">${o.banned ? 'Banned' : 'Active'}</span></td>
               <td class="row">
-                <button class="link" data-reset="${o.sid}">Password badlein</button>
-                <button class="link" data-ban="${o.sid}" data-on="${o.banned ? 0 : 1}">${o.banned ? 'Kholein' : 'Band karein'}</button>
+                <button class="link" data-reset="${o.sid}">Reset password</button>
+                <button class="link" data-ban="${o.sid}" data-on="${o.banned ? 0 : 1}">${o.banned ? 'Unban' : 'Ban'}</button>
               </td>
-            </tr>`).join('') || '<tr><td colspan="5" class="muted">Abhi koi Official nahi</td></tr>'}
+            </tr>`).join('') || '<tr><td colspan="5" class="muted">No Officials yet</td></tr>'}
           </tbody></table></div>
       </div>`;
     $('#offForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const f = Object.fromEntries(new FormData(e.target));
-      try { await api('officials', { method: 'POST', body: f }); toast('Official ban gaya'); route(); } catch (err) { toast(err.message); }
+      try { await api('officials', { method: 'POST', body: f }); toast('Official added'); route(); } catch (err) { toast(err.message); }
     });
     view.querySelectorAll('[data-ban]').forEach((b) => b.addEventListener('click', async () => {
       try { await api(`officials/${b.dataset.ban}`, { method: 'PATCH', body: { banned: b.dataset.on === '1' } }); route(); } catch (err) { toast(err.message); }
     }));
     view.querySelectorAll('[data-reset]').forEach((b) => b.addEventListener('click', async () => {
-      const password = prompt('Naya password (kam az kam 6 harf)');
+      const password = prompt('New password (at least 6 characters)');
       if (!password) return;
-      try { await api(`officials/${b.dataset.reset}`, { method: 'PATCH', body: { password } }); toast('Password badal gaya'); } catch (err) { toast(err.message); }
+      try { await api(`officials/${b.dataset.reset}`, { method: 'PATCH', body: { password } }); toast('Password changed'); } catch (err) { toast(err.message); }
     }));
   }
 
@@ -157,12 +157,12 @@
     const [d, offs] = await Promise.all([api('superadmins'), me.role === 'owner' ? api('officials') : Promise.resolve(null)]);
     view.innerHTML = `
       <div class="card stack">
-        <h3>Super Admin team mein shamil karein</h3>
-        <p class="muted small">User pehle app mein account banaye. Phir us ki SID yahan likhein.</p>
+        <h3>Add to the Super Admin team</h3>
+        <p class="muted small">The user first creates an account in the app. Then enter their SID here.</p>
         <form id="saForm" class="form">
           <label>User SID<input name="sid" inputmode="numeric" required></label>
-          ${offs ? `<label>Kis Official ke neeche<select name="officialSid" required>${offs.officials.map((o) => `<option value="${o.sid}">${esc(o.name)}</option>`).join('')}</select></label>` : ''}
-          <button class="btn gold">Shamil karein</button>
+          ${offs ? `<label>Under which Official<select name="officialSid" required>${offs.officials.map((o) => `<option value="${o.sid}">${esc(o.name)}</option>`).join('')}</select></label>` : ''}
+          <button class="btn gold">Add</button>
         </form>
       </div>
       <div class="card" style="margin-top:14px">
@@ -175,10 +175,10 @@
               <td>${s.managers}</td><td>${s.bds}</td>
               <td class="row">
                 <a class="link" href="#superadmins/${s.sid}">Salary bill</a>
-                <a class="link" href="#chat/${s.sid}">Baat karein${s.unread ? ` <span class="badge">${s.unread}</span>` : ''}</a>
-                <button class="link" data-rm="${s.sid}">Hatayein</button>
+                <a class="link" href="#chat/${s.sid}">Chat${s.unread ? ` <span class="badge">${s.unread}</span>` : ''}</a>
+                <button class="link" data-rm="${s.sid}">Remove</button>
               </td>
-            </tr>`).join('') || `<tr><td colspan="5" class="muted">Abhi team khali hai</td></tr>`}
+            </tr>`).join('') || `<tr><td colspan="5" class="muted">The team is empty</td></tr>`}
           </tbody></table></div>
       </div>`;
     $('#saForm').addEventListener('submit', async (e) => {
@@ -186,10 +186,10 @@
       const f = Object.fromEntries(new FormData(e.target));
       const body = { sid: Number(f.sid) };
       if (f.officialSid) body.officialSid = Number(f.officialSid);
-      try { await api('superadmins', { method: 'POST', body }); toast('Super Admin shamil ho gaya'); route(); } catch (err) { toast(err.message); }
+      try { await api('superadmins', { method: 'POST', body }); toast('Super Admin added'); route(); } catch (err) { toast(err.message); }
     });
     view.querySelectorAll('[data-rm]').forEach((b) => b.addEventListener('click', async () => {
-      if (!confirm('Is Super Admin ko team se hatayein? Un ka role user ho jayega.')) return;
+      if (!confirm('Remove this Super Admin from the team? Their role becomes user.')) return;
       try { await api(`superadmins/${b.dataset.rm}`, { method: 'DELETE' }); route(); } catch (err) { toast(err.message); }
     }));
   }
@@ -199,14 +199,14 @@
     const p = d.pay;
     $('#title').textContent = `${d.superAdmin.name} · salary bill`;
     view.innerHTML = `
-      <p><a class="link" href="#superadmins">‹ Wapas</a></p>
-      <div class="hero"><div class="muted">Mahina ${esc(d.month)}</div><div class="num" style="font-size:44px;color:var(--zari)">${usd(p.total)}</div><div>Level ${p.level}</div></div>
+      <p><a class="link" href="#superadmins">‹ Back</a></p>
+      <div class="hero"><div class="muted">Month ${esc(d.month)}</div><div class="num" style="font-size:44px;color:var(--zari)">${usd(p.total)}</div><div>Level ${p.level}</div></div>
       <div class="grid">
-        ${stat('Agencies ki income ($)', p.income)}${stat('Fixed salary ($)', p.fixedSalary)}${stat('Commission ($)', p.commission)}${stat('Recruit gold', p.recruit.coins)}
+        ${stat('Agency income ($)', p.income)}${stat('Fixed salary ($)', p.fixedSalary)}${stat('Commission ($)', p.commission)}${stat('Recruit gold', p.recruit.coins)}
       </div>
       <div class="card" style="margin-top:14px"><div class="table-wrap"><table>
         <thead><tr><th>Agency</th><th>BD</th><th>Income</th></tr></thead>
-        <tbody>${d.agencies.concat(d.direct.map((x) => ({ ...x, bd: { name: 'Seedhi' } }))).map((a) => `<tr><td>${av(a.agency)}${esc(a.agency.name)}</td><td>${esc(a.bd?.name)}</td><td>${usd(a.usd)}</td></tr>`).join('') || '<tr><td colspan="3" class="muted">Is mahine koi income nahi</td></tr>'}</tbody>
+        <tbody>${d.agencies.concat(d.direct.map((x) => ({ ...x, bd: { name: 'Direct' } }))).map((a) => `<tr><td>${av(a.agency)}${esc(a.agency.name)}</td><td>${esc(a.bd?.name)}</td><td>${usd(a.usd)}</td></tr>`).join('') || '<tr><td colspan="3" class="muted">No income this month</td></tr>'}</tbody>
       </table></div></div>`;
   }
 
@@ -221,24 +221,24 @@
           <button class="peer ${String(p.sid) === sid ? 'on' : ''}" data-sid="${p.sid}">
             <span>${av(p)}${esc(p.name)}<br><span class="muted small">${p.tag}</span></span>
             ${p.unread ? `<span class="badge">${p.unread}</span>` : ''}
-          </button>`).join('') || '<p class="muted">Pehle Super Admin team banayein</p>'}
+          </button>`).join('') || '<p class="muted">Build your Super Admin team first</p>'}
         </div>
         <div class="thread">
           <div class="msgs" id="msgs"></div>
           <form class="composer" id="composer">
-            <input name="body" placeholder="Message likhein" autocomplete="off" ${sid ? '' : 'disabled'}>
-            <button class="btn gold" ${sid ? '' : 'disabled'}>Bhejein</button>
+            <input name="body" placeholder="Write a message" autocomplete="off" ${sid ? '' : 'disabled'}>
+            <button class="btn gold" ${sid ? '' : 'disabled'}>Send</button>
           </form>
         </div>
       </div>
-      <p class="muted small">${me.role === 'official' ? 'Official sirf apne Super Admins se baat karta hai. Super Admin app ke Messages mein jawab dete hain.' : ''}</p>`;
+      <p class="muted small">${me.role === 'official' ? 'An Official chats only with their own Super Admins. Super Admins reply from Messages in the app.' : ''}</p>`;
     view.querySelectorAll('.peer').forEach((b) => b.addEventListener('click', () => { location.hash = `#chat/${b.dataset.sid}`; }));
     if (!sid) return;
     const box = $('#msgs');
     let last = '';
     const load = async () => {
       const d = await api(`chats/${sid}`);
-      const html = d.messages.map((m) => `<div class="msg ${m.type === 'system' ? 'system' : m.mine ? 'mine' : ''}">${esc(m.body)}<time>${new Date(m.at).toLocaleString()}</time></div>`).join('') || '<p class="muted">Abhi koi message nahi. Salam se shuru karein.</p>';
+      const html = d.messages.map((m) => `<div class="msg ${m.type === 'system' ? 'system' : m.mine ? 'mine' : ''}">${esc(m.body)}<time>${new Date(m.at).toLocaleString()}</time></div>`).join('') || '<p class="muted">No messages yet. Say hello to start.</p>';
       if (html !== last) { last = html; box.innerHTML = html; box.scrollTop = box.scrollHeight; }
     };
     await load();
@@ -258,28 +258,28 @@
     const kinds = { host: 'Host', agency: 'Agency', bd: 'BD', superadmin: 'Super Admin', recruit: 'Recruit reward' };
     view.innerHTML = `
       <div class="card stack">
-        <h3>Hafta / mahina band karein</h3>
-        <p class="muted small">Band karne se har host, agency, BD aur Super Admin ki salary slip ban jati hai. Dobara chalane se double nahi banti.</p>
+        <h3>Close a week or month</h3>
+        <p class="muted small">Closing creates a salary slip for every host, agency, BD and Super Admin. Running it again does not create duplicates.</p>
         <div class="row">
-          <button class="btn gold" data-settle="week">Pichla hafta band</button>
-          <button class="btn" data-settle="month">Pichla mahina band</button>
+          <button class="btn gold" data-settle="week">Close last week</button>
+          <button class="btn" data-settle="month">Close last month</button>
         </div>
       </div>
       <div class="card" style="margin-top:14px"><div class="table-wrap"><table>
-        <thead><tr><th>Kaun</th><th>Qisam</th><th>Muddat</th><th>Raqam</th><th>Status</th><th></th></tr></thead>
+        <thead><tr><th>Who</th><th>Type</th><th>Period</th><th>Amount</th><th>Status</th><th></th></tr></thead>
         <tbody>${d.settlements.map((s) => `
           <tr>
             <td>${av(s)}${esc(s.name)} <span class="muted small">SID ${s.sid}</span></td>
             <td>${kinds[s.kind] || esc(s.kind)}</td>
-            <td>${s.period_type === 'week' ? 'Hafta' : 'Mahina'} ${esc(s.period_key)}</td>
+            <td>${s.period_type === 'week' ? 'Week' : 'Month'} ${esc(s.period_key)}</td>
             <td>${[s.usd > 0 ? usd(s.usd) : '', s.coins > 0 ? fmt(s.coins) + ' gold' : '', s.beans > 0 ? fmt(s.beans) + ' beans' : ''].filter(Boolean).join(' + ') || '—'}</td>
-            <td><span class="pill ${s.status === 'paid' ? 'ok' : ''}">${s.status === 'paid' ? 'Ada' : 'Baqi'}</span></td>
-            <td>${s.status === 'paid' ? '' : `<button class="link" data-paid="${s.id}">Ada ho gaya</button>`}</td>
-          </tr>`).join('') || '<tr><td colspan="6" class="muted">Abhi koi slip nahi</td></tr>'}
+            <td><span class="pill ${s.status === 'paid' ? 'ok' : ''}">${s.status === 'paid' ? 'Paid' : 'Pending'}</span></td>
+            <td>${s.status === 'paid' ? '' : `<button class="link" data-paid="${s.id}">Mark paid</button>`}</td>
+          </tr>`).join('') || '<tr><td colspan="6" class="muted">No slips yet</td></tr>'}
         </tbody></table></div></div>`;
     view.querySelectorAll('[data-settle]').forEach((b) => b.addEventListener('click', async () => {
       b.disabled = true;
-      try { const r = await api('/earnings/settle', { method: 'POST', body: { type: b.dataset.settle, period: 'last' } }); toast(`${r.created} nayi slips bani`); route(); } catch (err) { toast(err.message); b.disabled = false; }
+      try { const r = await api('/earnings/settle', { method: 'POST', body: { type: b.dataset.settle, period: 'last' } }); toast(`${r.created} new slips created`); route(); } catch (err) { toast(err.message); b.disabled = false; }
     }));
     view.querySelectorAll('[data-paid]').forEach((b) => b.addEventListener('click', async () => {
       try { await api(`/earnings/settlements/${b.dataset.paid}/paid`, { method: 'POST' }); route(); } catch (err) { toast(err.message); }
@@ -288,7 +288,7 @@
 
   async function users(view) {
     view.innerHTML = `
-      <form id="userSearch" class="row card"><input name="q" placeholder="Naam ya SID" style="flex:1"><button class="btn gold">Dhoondein</button></form>
+      <form id="userSearch" class="row card"><input name="q" placeholder="Name or SID" style="flex:1"><button class="btn gold">Search</button></form>
       <div class="card" style="margin-top:14px"><div class="table-wrap"><table>
         <thead><tr><th>User</th><th>Role</th><th>Gold</th><th>SVIP</th><th>Status</th><th></th></tr></thead>
         <tbody id="userRows"></tbody></table></div></div>`;
@@ -298,9 +298,9 @@
         <tr>
           <td>${av(u)}${esc(u.name)} <span class="muted small">SID ${u.sid}</span></td>
           <td>${roleName[u.role] || esc(u.role)}</td><td>${fmt(u.coins)}</td><td>${u.svipLevel ? 'SVIP' + u.svipLevel : '—'}</td>
-          <td><span class="pill ${u.banned ? 'no' : 'ok'}">${u.banned ? 'Band' : 'Active'}</span></td>
-          <td>${u.role === 'owner' ? '' : `<button class="link" data-ban="${u.sid}" data-on="${u.banned ? 0 : 1}">${u.banned ? 'Kholein' : 'Band karein'}</button>`}</td>
-        </tr>`).join('') || '<tr><td colspan="6" class="muted">Koi user nahi mila</td></tr>';
+          <td><span class="pill ${u.banned ? 'no' : 'ok'}">${u.banned ? 'Banned' : 'Active'}</span></td>
+          <td>${u.role === 'owner' ? '' : `<button class="link" data-ban="${u.sid}" data-on="${u.banned ? 0 : 1}">${u.banned ? 'Unban' : 'Ban'}</button>`}</td>
+        </tr>`).join('') || '<tr><td colspan="6" class="muted">No users found</td></tr>';
       view.querySelectorAll('[data-ban]').forEach((b) => b.addEventListener('click', async () => {
         try { await api(`users/${b.dataset.ban}/ban`, { method: 'POST', body: { banned: b.dataset.on === '1' } }); load(q); } catch (err) { toast(err.message); }
       }));
@@ -317,28 +317,28 @@
     };
     view.innerHTML = `
       <div class="card stack">
-        <h3>Naya offer (home slider)</h3>
+        <h3>New offer (home slider)</h3>
         <form id="offerForm" class="form">
           <label>Title<input name="title" required maxlength="60"></label>
           <label>Subtitle<input name="subtitle" maxlength="90"></label>
           <label>Badge<input name="badge" maxlength="12" placeholder="-40%"></label>
-          <label>Rang 1<input name="c1" type="color" value="#6D3FE0"></label>
-          <label>Rang 2<input name="c2" type="color" value="#E5487D"></label>
-          <label>Tap par kya khule<select name="action">
-            <option value="recharge">Recharge</option><option value="bundle">Bundle</option><option value="store">Dukaan</option><option value="svip">SVIP</option><option value="none">Kuch nahi</option>
+          <label>Color 1<input name="c1" type="color" value="#6D3FE0"></label>
+          <label>Color 2<input name="c2" type="color" value="#E5487D"></label>
+          <label>What opens on tap<select name="action">
+            <option value="recharge">Recharge</option><option value="bundle">Bundle</option><option value="store">Store</option><option value="svip">SVIP</option><option value="none">Nothing</option>
           </select></label>
           <label>Target<input name="target" placeholder="bundle_royal_week / frame / ride"></label>
-          <label>Tarteeb<input name="sort" type="number" value="10"></label>
-          <button class="btn gold">Shamil karein</button>
+          <label>Order<input name="sort" type="number" value="10"></label>
+          <button class="btn gold">Add</button>
         </form>
       </div>
       <div class="stack" style="margin-top:14px">${d.offers.map((o) => `
         <div class="card row" style="justify-content:space-between">
           <div style="flex:1;min-width:240px">${card(o)}</div>
           <div class="row">
-            <span class="pill ${o.active ? 'ok' : 'no'}">${o.active ? 'Chal raha' : 'Band'}</span>
-            <button class="link" data-toggle="${o.id}" data-on="${o.active ? 0 : 1}">${o.active ? 'Band karein' : 'Chalayein'}</button>
-            <button class="link" data-del="${o.id}">Hatayein</button>
+            <span class="pill ${o.active ? 'ok' : 'no'}">${o.active ? 'Running' : 'Off'}</span>
+            <button class="link" data-toggle="${o.id}" data-on="${o.active ? 0 : 1}">${o.active ? 'Turn off' : 'Turn on'}</button>
+            <button class="link" data-del="${o.id}">Remove</button>
           </div>
         </div>`).join('')}
       </div>`;
@@ -346,13 +346,13 @@
       e.preventDefault();
       const f = Object.fromEntries(new FormData(e.target));
       const body = { title: f.title, subtitle: f.subtitle, badge: f.badge, colors: `${f.c1.toUpperCase()},${f.c2.toUpperCase()}`, action: f.action, target: f.target, sort: Number(f.sort || 0) };
-      try { await api('/offers', { method: 'POST', body }); toast('Offer shamil ho gaya'); route(); } catch (err) { toast(err.message); }
+      try { await api('/offers', { method: 'POST', body }); toast('Offer added'); route(); } catch (err) { toast(err.message); }
     });
     view.querySelectorAll('[data-toggle]').forEach((b) => b.addEventListener('click', async () => {
       try { await api(`/offers/${b.dataset.toggle}`, { method: 'PATCH', body: { active: b.dataset.on === '1' } }); route(); } catch (err) { toast(err.message); }
     }));
     view.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', async () => {
-      if (!confirm('Ye offer hata dein?')) return;
+      if (!confirm('Delete this offer?')) return;
       try { await api(`/offers/${b.dataset.del}`, { method: 'DELETE' }); route(); } catch (err) { toast(err.message); }
     }));
   }
@@ -360,16 +360,16 @@
   async function settings(view) {
     view.innerHTML = `
       <div class="card stack" style="max-width:420px">
-        <h3>Password badlein</h3>
+        <h3>Change password</h3>
         <form id="pwForm" class="stack">
-          <label>Purana password<input name="old" type="password" required></label>
-          <label>Naya password<input name="password" type="password" minlength="6" required></label>
-          <button class="btn gold">Badlein</button>
+          <label>Old password<input name="old" type="password" required></label>
+          <label>New password<input name="password" type="password" minlength="6" required></label>
+          <button class="btn gold">Change</button>
         </form>
       </div>`;
     $('#pwForm').addEventListener('submit', async (e) => {
       e.preventDefault();
-      try { await api('password', { method: 'POST', body: Object.fromEntries(new FormData(e.target)) }); toast('Password badal gaya'); e.target.reset(); } catch (err) { toast(err.message); }
+      try { await api('password', { method: 'POST', body: Object.fromEntries(new FormData(e.target)) }); toast('Password changed'); e.target.reset(); } catch (err) { toast(err.message); }
     });
   }
 

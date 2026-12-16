@@ -43,7 +43,7 @@ class _ShellState extends State<Shell> {
                   const SizedBox(width: 8),
                   ConstrainedBox(constraints: const BoxConstraints(maxWidth: 170), child: Text((room.room['title'] ?? '') as String, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700))),
                   IconButton(
-                    tooltip: 'Room chhorein',
+                    tooltip: 'Leave room',
                     icon: const Icon(Icons.close),
                     onPressed: () => room.close(),
                   ),
@@ -84,7 +84,7 @@ Future<void> openRoom(BuildContext context, int rid, {bool locked = false}) asyn
       builder: (c) {
         final t = TextEditingController();
         return AlertDialog(
-          title: const Text('Room locked hai'),
+          title: const Text('Room is locked'),
           content: TextField(controller: t, obscureText: true, decoration: const InputDecoration(hintText: 'Password')),
           actions: [
             TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')),

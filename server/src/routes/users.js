@@ -22,7 +22,7 @@ export function avatarRoute(db) {
   r.get('/:sid', wrap(async (req, res) => {
     const u = await db('users').where({ sid: Number(req.params.sid) }).first('id');
     const a = u && (await db('user_avatars').where({ user_id: u.id }).first());
-    if (!a) throw new HttpError(404, 'Tasveer nahi mili');
+    if (!a) throw new HttpError(404, 'Picture not found');
     res.set('Content-Type', a.mime);
     res.set('Cache-Control', 'public, max-age=604800, immutable');
     res.send(Buffer.from(a.data, 'base64'));
@@ -84,13 +84,13 @@ export default function userRoutes(db) {
 
   // Profile picture from the phone. GIF and WebP keep their animation.
   r.post('/me/avatar', wrap(async (req, res) => {
-    const body = z.object({ image: z.string().max(AVATAR_MAX_CHARS, 'Tasveer 2 MB se choti honi chahiye') }).parse(req.body);
+    const body = z.object({ image: z.string().max(AVATAR_MAX_CHARS, 'The picture must be under 2 MB') }).parse(req.body);
     const m = /^data:(image\/(?:gif|png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/.exec(body.image);
-    if (!m) throw new HttpError(400, 'Sirf JPG, PNG, GIF ya WebP tasveer');
+    if (!m) throw new HttpError(400, 'Only JPG, PNG, GIF or WebP pictures');
     const buf = Buffer.from(m[2], 'base64');
     const kind = sniffImage(buf);
-    if (!kind || `image/${kind}` !== m[1]) throw new HttpError(400, 'Tasveer kharab hai');
-    if (buf.length > AVATAR_MAX_BYTES) throw new HttpError(400, 'Tasveer 2 MB se choti honi chahiye');
+    if (!kind || `image/${kind}` !== m[1]) throw new HttpError(400, 'The picture is damaged');
+    if (buf.length > AVATAR_MAX_BYTES) throw new HttpError(400, 'The picture must be under 2 MB');
     const now = Date.now();
     const row = { user_id: req.user.id, mime: m[1], data: m[2], updated_ms: now };
     await db('user_avatars').insert(row).onConflict('user_id').merge(['mime', 'data', 'updated_ms']);
@@ -126,7 +126,7 @@ export default function userRoutes(db) {
 
   r.get('/:sid', wrap(async (req, res) => {
     const u = await db('users').where({ sid: Number(req.params.sid) }).first();
-    if (!u) throw new HttpError(404, 'User nahi mila');
+    if (!u) throw new HttpError(404, 'User not found');
     if (u.id !== req.user.id) {
       await db('profile_visits')
         .insert({ visitor_id: req.user.id, user_id: u.id, seen: false, created_at: new Date() })
@@ -138,15 +138,15 @@ export default function userRoutes(db) {
 
   r.post('/:sid/follow', wrap(async (req, res) => {
     const u = await db('users').where({ sid: Number(req.params.sid) }).first();
-    if (!u) throw new HttpError(404, 'User nahi mila');
-    if (u.id === req.user.id) throw new HttpError(400, 'Khud ko follow nahi kar sakte');
+    if (!u) throw new HttpError(404, 'User not found');
+    if (u.id === req.user.id) throw new HttpError(400, 'You cannot follow yourself');
     await db('follows').insert({ follower_id: req.user.id, followee_id: u.id }).onConflict(['follower_id', 'followee_id']).ignore();
     res.json({ ok: true });
   }));
 
   r.delete('/:sid/follow', wrap(async (req, res) => {
     const u = await db('users').where({ sid: Number(req.params.sid) }).first();
-    if (!u) throw new HttpError(404, 'User nahi mila');
+    if (!u) throw new HttpError(404, 'User not found');
     await db('follows').where({ follower_id: req.user.id, followee_id: u.id }).del();
     res.json({ ok: true });
   }));

@@ -57,7 +57,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
         title: const Text('Messages', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
         actions: [
           IconButton(
-            tooltip: 'Sab parha hua karein',
+            tooltip: 'Mark all as read',
             icon: const Icon(Icons.cleaning_services_outlined),
             onPressed: () async {
               await context.read<Session>().api.post('/messages/read-all');
@@ -71,7 +71,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
           : RefreshIndicator(
               onRefresh: _load,
               child: _convs.isEmpty
-                  ? ListView(children: const [SizedBox(height: 200), Center(child: Text('Abhi koi message nahi', style: TextStyle(color: AppColors.muted)))])
+                  ? ListView(children: const [SizedBox(height: 200), Center(child: Text('No messages yet', style: TextStyle(color: AppColors.muted)))])
                   : ListView.builder(
                       itemCount: _convs.length,
                       itemBuilder: (_, i) {
@@ -197,7 +197,7 @@ class _ChatScreenState extends State<ChatScreen> {
           child: Padding(
             padding: const EdgeInsets.all(8),
             child: Row(children: [
-              Expanded(child: TextField(controller: _text, onSubmitted: (_) => _send(), decoration: const InputDecoration(hintText: 'Message likhein', isDense: true))),
+              Expanded(child: TextField(controller: _text, onSubmitted: (_) => _send(), decoration: const InputDecoration(hintText: 'Write a message', isDense: true))),
               IconButton(tooltip: 'Send', onPressed: _send, icon: const Icon(Icons.send, color: AppColors.purple)),
             ]),
           ),
